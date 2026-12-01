@@ -43,7 +43,7 @@
       for(const row of rows){
         context.lineWidth=row.newDay?4:1;context.strokeStyle=row.newDay?'#60748a':'#dae2ed';context.beginPath();context.moveTo(50,y-34);context.lineTo(910,y-34);context.stroke();
         if(row.heading){context.font='bold 22px sans-serif';context.fillText(row.heading,50,y);y+=46;}
-        context.font='20px sans-serif';context.textAlign='left';context.fillText(String(row.label).replace(/\s+/g,' '),50,y,row.nameWidth);context.textAlign='right';context.fillText(money(row.amountCents),605,y,135);if(row.paid!=null)context.fillText(money(row.paid),758,y,135);if(row.owed!=null)context.fillText(money(row.owed),910,y,135);context.textAlign='left';y+=row.height-(row.heading?46:0);
+        context.font=row.dayTotal?'bold 20px sans-serif':'20px sans-serif';context.textAlign='left';context.fillText(String(row.label).replace(/\s+/g,' '),50,y,row.nameWidth);context.textAlign='right';context.fillText(money(row.amountCents),605,y,135);if(row.paid!=null)context.fillText(money(row.paid),758,y,135);if(row.owed!=null)context.fillText(money(row.owed),910,y,135);context.textAlign='left';y+=row.height-(row.heading?46:0);
       }
       if(last){
         y+=12;pair('Total consumido',receipt.totalCents,true,605);context.textAlign='right';context.fillText(money(receipt.paidCents),758,y);if(receipt.owedCents!=null)context.fillText(money(receipt.owedCents),910,y);context.textAlign='left';y+=48;

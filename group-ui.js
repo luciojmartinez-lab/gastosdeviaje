@@ -50,6 +50,17 @@
       });
     }
     if(scope==='meal'&&detailed)receipt.rows=receipt.rows.map((row,i)=>({...row,date:receiptMeal.date,paid:i===0?receipt.paidCents:null,owed:i===0?(receiptMeal.payerId===receiptGroup.selfId?receipt.remainingCents:0):null}));
+    if(scope!=='meal'){
+      const totals=new Map();
+      for(const {meal,part} of entries){
+        const day=totals.get(meal.date)||{label:'Total día',dayTotal:true,date:meal.date,amountCents:0,paid:0,owed:0};
+        day.amountCents+=part.totalCents;
+        day.paid+=part.paidCents;
+        if(meal.payerId===receiptGroup.selfId)day.owed+=part.remainingCents;
+        totals.set(meal.date,day);
+      }
+      receipt.rows=receipt.rows.flatMap((row,i,rows)=>row.date!==rows[i+1]?.date?[row,totals.get(row.date)]:[row]);
+    }
     receipt.owedCents=entries.reduce((n,e)=>n+(e.meal.payerId===receiptGroup.selfId?e.part.remainingCents:0),0);
     const weekdays=new Intl.DateTimeFormat('es-ES',{weekday:'long',timeZone:'UTC'});
     for(const [i,row] of receipt.rows.entries()){
@@ -62,7 +73,7 @@
     }
     $('#receipt-collect').disabled=$('#receipt-settle').disabled=!receipt.owedCents;
     const history=entries.flatMap(({meal})=>receiptGroup.settlements.filter(p=>!p.voided&&p.mealId===meal.id&&p.fromId===id).map(p=>p.date+' · '+meal.name+' · '+(p.kind==='assumed'?'Diferencia asumida':'Devuelto')+' '+api().money(p.amountCents)));
-    $('#group-receipt-content').innerHTML=`<h3>${esc(receipt.participantName)} · ${esc(receipt.mealName)}</h3><p>Pagó: ${esc(receipt.payerName)}</p><table class="group-receipt-table"><thead><tr><th>Concepto</th><th>Importe</th><th>Pagado</th><th>Me debe</th></tr></thead><tbody>${receipt.rows.map(row=>`${row.newDay&&row.dayLabel?`<tr class="report-new-day"><th colspan="4">${esc(row.dayLabel)}</th></tr>`:''}<tr><td>${esc(row.label)}</td><td>${api().money(row.amountCents)}</td><td>${row.paid==null?'':api().money(row.paid)}</td><td>${row.owed==null?'':api().money(row.owed)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total consumido</th><td>${api().money(receipt.totalCents)}</td><td>${api().money(receipt.paidCents)}</td><td>${api().money(receipt.owedCents)}</td></tr><tr><th scope="row" colspan="2">${receipt.coveredLabel||(receipt.isPayer?'Cubierto por ti':'Ya devuelto')}</th><td>${api().money(receipt.paidCents)}</td></tr><tr><th scope="row" colspan="3">Pendiente</th><td>${api().money(receipt.remainingCents)}</td></tr></tfoot></table><p class="small">Los importes compartidos muestran solo su parte. En detalle, «Me debe» figura una vez por gasto.</p>${history.length?`<details><summary>Movimientos de esta persona</summary><ul>${history.map(line=>'<li>'+esc(line)+'</li>').join('')}</ul></details>`:''}`;
+    $('#group-receipt-content').innerHTML=`<h3>${esc(receipt.participantName)} · ${esc(receipt.mealName)}</h3><p>Pagó: ${esc(receipt.payerName)}</p><table class="group-receipt-table"><thead><tr><th>Concepto</th><th>Importe</th><th>Pagado</th><th>Me debe</th></tr></thead><tbody>${receipt.rows.map(row=>`${row.newDay&&row.dayLabel?`<tr class="report-new-day"><th colspan="4">${esc(row.dayLabel)}</th></tr>`:''}<tr class="${row.dayTotal?'report-day-total':''}"><td>${esc(row.label)}</td><td>${api().money(row.amountCents)}</td><td>${row.paid==null?'':api().money(row.paid)}</td><td>${row.owed==null?'':api().money(row.owed)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total consumido</th><td>${api().money(receipt.totalCents)}</td><td>${api().money(receipt.paidCents)}</td><td>${api().money(receipt.owedCents)}</td></tr><tr><th scope="row" colspan="2">${receipt.coveredLabel||(receipt.isPayer?'Cubierto por ti':'Ya devuelto')}</th><td>${api().money(receipt.paidCents)}</td></tr><tr><th scope="row" colspan="3">Pendiente</th><td>${api().money(receipt.remainingCents)}</td></tr></tfoot></table><p class="small">Los importes compartidos muestran solo su parte. En detalle, «Me debe» figura una vez por gasto.</p>${history.length?`<details><summary>Movimientos de esta persona</summary><ul>${history.map(line=>'<li>'+esc(line)+'</li>').join('')}</ul></details>`:''}`;
     $('#group-receipt-message').textContent='Preparando imagen…';
     try{
       const files=await (host.prepareReceipt||root.TravelGroupReceipt.createFiles)(receipt);
