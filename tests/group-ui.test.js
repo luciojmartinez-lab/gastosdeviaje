@@ -185,7 +185,7 @@ test('justificante individual muestra solo esa persona, comparte archivo prepara
   ui.click('[data-group-receipt="comida1"]');assert.equal(ui.$('#group-receipt-share').disabled,true);
   ui.input('#group-receipt-person','p1');await ui.waitFor(()=>!ui.$('#group-receipt-share').disabled);
   assert.equal(prepared.participantName,'Atleta 1');assert.equal(prepared.totalCents,3001);assert.equal(prepared.paidCents,1000);assert.equal(prepared.remainingCents,2001);
-  assert.equal(ui.$('#group-receipt-content tbody').rows.length,1);assert.match(ui.$('#group-receipt-content').textContent,/Plato 1/);assert.doesNotMatch(ui.$('#group-receipt-content').textContent,/Plato 0|Plato 2/);
+  assert.equal(ui.$('#group-receipt-content tbody').querySelectorAll('tr:not(.report-new-day)').length,1);assert.match(ui.$('#group-receipt-content').textContent,/Plato 1/);assert.doesNotMatch(ui.$('#group-receipt-content').textContent,/Plato 0|Plato 2/);
   assert.equal(shared,0);ui.click('#group-receipt-share');await ui.waitFor(()=>shared===1);
   ui.w.URL.createObjectURL=()=> 'blob:test';ui.w.URL.revokeObjectURL=()=>{};ui.click('#group-receipt-download');assert.equal(ui.$('#preview-pages img').getAttribute('src'),'blob:test');ui.click('#preview-send');await ui.waitFor(()=>shared===2);ui.click('#preview-close');assert.equal(downloaded,0);assert.equal(JSON.stringify(ui.state),before);
   ui.input('#group-receipt-person','p0');await ui.waitFor(()=>!ui.$('#group-receipt-share').disabled);
@@ -1053,8 +1053,8 @@ test('devoluciones por día y viaje, ajuste final y justificantes resumidos o de
   assert.equal(ui.$('[data-summary-person="p2"]').closest('tr').classList.contains('owes-me'),true);
   assert.equal(ui.$('[data-summary-person="p1"]').closest('tr').classList.contains('owes-me'),false);
   const body=()=>ui.$('#group-receipt-content tbody');
-  assert.equal(body().rows.length,2);assert.match(body().textContent,/La Orotava/);
-  ui.input('#receipt-scope','trip');assert.equal(body().rows.length,3);assert.doesNotMatch(body().textContent,/Plato 1/);
+  assert.match(body().querySelector('.report-new-day').textContent,/23.10.2026 .* Viernes/);assert.equal(body().querySelectorAll('tr:not(.report-new-day)').length,2);assert.match(body().textContent,/La Orotava/);
+  ui.input('#receipt-scope','trip');assert.equal(body().querySelectorAll('tr:not(.report-new-day)').length,3);assert.doesNotMatch(body().textContent,/Plato 1/);
   ui.input('#receipt-detail',true);assert.match(body().textContent,/Plato 1/);
   assert.match(body().textContent,/Diferencia asumida/);
  }finally{ui.close();}

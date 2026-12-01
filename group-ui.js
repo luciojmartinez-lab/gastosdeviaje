@@ -43,18 +43,26 @@
       receipt.coveredLabel=entries.every(e=>!e.part.isPayer)?'Devuelto':entries.every(e=>e.part.isPayer)?'Cubierto por ti':'Devuelto y parte propia adelantada';
       for(const field of ['totalCents','paidCents','remainingCents'])receipt[field]=sum(entries.map(e=>e.part),field);
       receipt.rows=entries.flatMap(({meal,part})=>{
-        const date=meal.date.split('-').reverse().join('/');
-        const label=[date,meal.kind||'Comida',meal.name,meal.place].filter((v,i,arr)=>v&&arr.indexOf(v)===i).join(' · ');
+        const kind=meal.kind||'Comida';
+        const label=[kind,...[meal.name,meal.place].filter((v,i,arr)=>v&&v!==kind&&arr.indexOf(v)===i).map((v,i)=>kind==='Comida'&&i===0?' en '+v:' · '+v)].join('');
         const owed=meal.payerId===receiptGroup.selfId?part.remainingCents:0;
         return detailed?part.rows.map((row,i)=>({...row,date:meal.date,paid:i===0?part.paidCents:null,owed:i===0?owed:null,label:label+' · '+row.label})):[{label,date:meal.date,paid:part.paidCents,owed,amountCents:part.totalCents}];
       });
     }
     if(scope==='meal'&&detailed)receipt.rows=receipt.rows.map((row,i)=>({...row,date:receiptMeal.date,paid:i===0?receipt.paidCents:null,owed:i===0?(receiptMeal.payerId===receiptGroup.selfId?receipt.remainingCents:0):null}));
     receipt.owedCents=entries.reduce((n,e)=>n+(e.meal.payerId===receiptGroup.selfId?e.part.remainingCents:0),0);
-    receipt.rows.forEach((row,i)=>row.newDay=i>0&&row.date!==receipt.rows[i-1].date);
+    const weekdays=new Intl.DateTimeFormat('es-ES',{weekday:'long',timeZone:'UTC'});
+    for(const [i,row] of receipt.rows.entries()){
+      const date=new Date(row.date+'T00:00:00Z');
+      if(Number.isFinite(date.getTime())){
+        const day=weekdays.format(date);
+        row.dayLabel=row.date.split('-').reverse().join('/')+' · '+day[0].toUpperCase()+day.slice(1);
+      }
+      row.newDay=i===0||row.date!==receipt.rows[i-1].date;
+    }
     $('#receipt-collect').disabled=$('#receipt-settle').disabled=!receipt.owedCents;
     const history=entries.flatMap(({meal})=>receiptGroup.settlements.filter(p=>!p.voided&&p.mealId===meal.id&&p.fromId===id).map(p=>p.date+' · '+meal.name+' · '+(p.kind==='assumed'?'Diferencia asumida':'Devuelto')+' '+api().money(p.amountCents)));
-    $('#group-receipt-content').innerHTML=`<h3>${esc(receipt.participantName)} · ${esc(receipt.mealName)}</h3><p>${esc(receipt.date.split('-').reverse().join('/'))} · Pagó: ${esc(receipt.payerName)}</p><table class="group-receipt-table"><thead><tr><th>Concepto</th><th>Importe</th><th>Pagado</th><th>Me debe</th></tr></thead><tbody>${receipt.rows.map(row=>`<tr class="${row.newDay?'report-new-day':''}"><td>${esc(row.label)}</td><td>${api().money(row.amountCents)}</td><td>${row.paid==null?'':api().money(row.paid)}</td><td>${row.owed==null?'':api().money(row.owed)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total consumido</th><td>${api().money(receipt.totalCents)}</td><td>${api().money(receipt.paidCents)}</td><td>${api().money(receipt.owedCents)}</td></tr><tr><th scope="row" colspan="2">${receipt.coveredLabel||(receipt.isPayer?'Cubierto por ti':'Ya devuelto')}</th><td>${api().money(receipt.paidCents)}</td></tr><tr><th scope="row" colspan="3">Pendiente</th><td>${api().money(receipt.remainingCents)}</td></tr></tfoot></table><p class="small">Los importes compartidos muestran solo su parte. En detalle, «Me debe» figura una vez por gasto.</p>${history.length?`<details><summary>Movimientos de esta persona</summary><ul>${history.map(line=>'<li>'+esc(line)+'</li>').join('')}</ul></details>`:''}`;
+    $('#group-receipt-content').innerHTML=`<h3>${esc(receipt.participantName)} · ${esc(receipt.mealName)}</h3><p>Pagó: ${esc(receipt.payerName)}</p><table class="group-receipt-table"><thead><tr><th>Concepto</th><th>Importe</th><th>Pagado</th><th>Me debe</th></tr></thead><tbody>${receipt.rows.map(row=>`${row.newDay&&row.dayLabel?`<tr class="report-new-day"><th colspan="4">${esc(row.dayLabel)}</th></tr>`:''}<tr><td>${esc(row.label)}</td><td>${api().money(row.amountCents)}</td><td>${row.paid==null?'':api().money(row.paid)}</td><td>${row.owed==null?'':api().money(row.owed)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total consumido</th><td>${api().money(receipt.totalCents)}</td><td>${api().money(receipt.paidCents)}</td><td>${api().money(receipt.owedCents)}</td></tr><tr><th scope="row" colspan="2">${receipt.coveredLabel||(receipt.isPayer?'Cubierto por ti':'Ya devuelto')}</th><td>${api().money(receipt.paidCents)}</td></tr><tr><th scope="row" colspan="3">Pendiente</th><td>${api().money(receipt.remainingCents)}</td></tr></tfoot></table><p class="small">Los importes compartidos muestran solo su parte. En detalle, «Me debe» figura una vez por gasto.</p>${history.length?`<details><summary>Movimientos de esta persona</summary><ul>${history.map(line=>'<li>'+esc(line)+'</li>').join('')}</ul></details>`:''}`;
     $('#group-receipt-message').textContent='Preparando imagen…';
     try{
       const files=await (host.prepareReceipt||root.TravelGroupReceipt.createFiles)(receipt);

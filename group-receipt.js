@@ -16,8 +16,9 @@
     const nameWidth=560-Math.max(170,...receipt.rows.map(row=>context.measureText(money(row.amountCents)).width))-30;
     for(const row of receipt.rows){
       const lines=wrap(context,row.label,nameWidth),rowHeight=Math.max(58,lines.length*36+20);
-      if(rows.length&&height+rowHeight>1500){pages.push(rows);rows=[];height=0;}
-      rows.push({...row,lines,height:rowHeight});height+=rowHeight;
+      if(rows.length&&height+rowHeight+(row.newDay&&row.dayLabel?46:0)>1500){pages.push(rows);rows=[];height=0;}
+      const heading=(row.newDay||!rows.length)?row.dayLabel:'';
+      rows.push({...row,heading,lines,height:rowHeight+(heading?46:0)});height+=rows[rows.length-1].height;
     }
     pages.push(rows);return pages;
   }
@@ -35,13 +36,14 @@
       context.fillStyle='#176cb6';context.font='bold 22px sans-serif';context.fillText('CUADERNO DE BITÁCORA · DESGLOSE PERSONAL',50,48);
       context.fillStyle='#172033';context.font='bold 34px sans-serif';let y=104;
       title.forEach(line=>{context.fillText(line,50,y);y+=44;});
-      context.font='24px sans-serif';context.fillStyle='#526174';context.fillText(receipt.date.split('-').reverse().join('/')+' · '+(index+1)+' / '+pages.length,50,y+3);y+=40;
+      context.font='24px sans-serif';context.fillStyle='#526174';context.fillText((index+1)+' / '+pages.length,50,y+3);y+=40;
       payer.forEach(line=>{context.fillText(line,50,y);y+=30;});y=header-40;
       const pair=(label,value,bold=false)=>{context.fillStyle='#172033';context.font=(bold?'bold ':'')+'28px sans-serif';context.textAlign='left';context.fillText(label,50,y);context.textAlign='right';context.fillText(money(value),910,y);context.textAlign='left';};
       context.font='bold 26px sans-serif';context.fillText('Concepto',50,y);context.textAlign='right';context.fillText('Importe',605,y);context.fillText('Pagado',758,y);context.fillText('Me debe',910,y);context.textAlign='left';y+=46;
       for(const row of rows){
         context.lineWidth=row.newDay?4:1;context.strokeStyle=row.newDay?'#60748a':'#dae2ed';context.beginPath();context.moveTo(50,y-34);context.lineTo(910,y-34);context.stroke();
-        context.textAlign='left';context.fillText(row.lines[0],50,y);context.textAlign='right';context.fillText(money(row.amountCents),605,y);if(row.paid!=null)context.fillText(money(row.paid),758,y);if(row.owed!=null)context.fillText(money(row.owed),910,y);context.textAlign='left';context.font='28px sans-serif';row.lines.slice(1).forEach((line,i)=>context.fillText(line,50,y+(i+1)*36));y+=row.height;
+        if(row.heading){context.font='bold 28px sans-serif';context.fillText(row.heading,50,y);y+=46;}
+        context.font='28px sans-serif';context.textAlign='left';context.fillText(row.lines[0],50,y);context.textAlign='right';context.fillText(money(row.amountCents),605,y);if(row.paid!=null)context.fillText(money(row.paid),758,y);if(row.owed!=null)context.fillText(money(row.owed),910,y);context.textAlign='left';context.font='28px sans-serif';row.lines.slice(1).forEach((line,i)=>context.fillText(line,50,y+(i+1)*36));y+=row.height-(row.heading?46:0);
       }
       if(last){
         y+=12;pair('Total consumido',receipt.totalCents,true);y+=48;
