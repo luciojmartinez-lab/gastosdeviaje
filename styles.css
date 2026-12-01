@@ -6181,3 +6181,6 @@ input[data-access-code="hidden"] { -webkit-text-security: disc; }
 
 .backup-upload-status span:last-child{flex:1;min-width:0}
 #backup-meter{width:100%;accent-color:#176cb6}
+
+#group-balances .owes-me td,#group-balances .owes-me .report-name{color:#aa1723;background:#fff0f1}
+#group-balances .report-name{border:0;background:transparent;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:4px}

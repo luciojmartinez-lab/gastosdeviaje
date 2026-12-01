@@ -211,8 +211,8 @@ test('totales por comida y grupo: céntimos, varios pagadores, archivados, borra
   assert.deepEqual(cells('#group-meals article:has([data-group-collect="comida2"]) tfoot tr'),['Total','40,03 €','25,00 €','15,03 €']);
   assert.equal(ui.$('#group-meals article:has([data-group-edit="borrador"]) tfoot'),null);
   const totals=cells('#group-balances tfoot tr');
-  assert.deepEqual(totals.slice(0,5),['Total','100,04 €','100,04 €','15,00 €','15,00 €']);
-  assert.equal(totals[5],'Pendiente de liquidar25,00 €');
+  assert.deepEqual([totals[0],...totals.slice(2,6)],['Total','100,04 €','100,04 €','15,00 €','15,00 €']);
+  assert.equal(totals[6],'Pendiente de liquidar25,00 €');
   ui.w.prompt=()=> 'Corrección de prueba';ui.click('[data-group-void="s1"]');
   await ui.waitFor(()=>ui.state.viajes[0].group.settlements.find(s=>s.id==='s1').voided);
   assert.deepEqual(cells('#group-meals article:has([data-group-collect="comida1"]) tfoot tr'),['Total','60,01 €','20,00 €','40,01 €']);
@@ -1048,7 +1048,10 @@ test('devoluciones por día y viaje, ajuste final y justificantes resumidos o de
   assert.equal(await pay('trip','219',true),'220.00');
   assert.equal(ui.state.cuentas.find(a=>a.id===2).saldoActual,299);
   assert.equal(ui.state.gastos.reduce((s,g)=>s+g.importe,0),91);
-  ui.click('[data-group-receipt="adelanto"]');ui.input('#receipt-scope','day');ui.input('#group-receipt-person','p1');
+  ui.click('[data-summary-person="p1"]');ui.input('#receipt-scope','day');ui.input('#receipt-day','2026-10-23');
+  assert.equal(ui.$('#group-receipt-person').value,'p1');
+  assert.equal(ui.$('[data-summary-person="p2"]').closest('tr').classList.contains('owes-me'),true);
+  assert.equal(ui.$('[data-summary-person="p1"]').closest('tr').classList.contains('owes-me'),false);
   const body=()=>ui.$('#group-receipt-content tbody');
   assert.equal(body().rows.length,2);assert.match(body().textContent,/La Orotava/);
   ui.input('#receipt-scope','trip');assert.equal(body().rows.length,3);assert.doesNotMatch(body().textContent,/Plato 1/);

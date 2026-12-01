@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Cuaderno de Bitácora por Lucio J Martínez</title>
-  <link rel="manifest" href="manifest.webmanifest?v=800v087">
+  <link rel="manifest" href="manifest.webmanifest?v=800v088">
   <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css?v=5.24.0">
-  <link rel="stylesheet" href="styles.css?v=800v087">
+  <link rel="stylesheet" href="styles.css?v=800v088">
   <link rel="preload" as="image" href="assets/bitacora-splash-mobile.png" media="(max-width: 640px)">
   <meta name="theme-color" content="#fffaf4">
   <link rel="icon" href="assets/train-book-32.png" sizes="32x32" type="image/png">
@@ -27,7 +27,7 @@
     <span></span>
   </div>
   <p>Preparando el viaje...</p>
-  <div class="app-loading-release"><strong>Versión 800v087 · 01/12/2026</strong></div>
+  <div class="app-loading-release"><strong>Versión 800v088 · 01/12/2026</strong></div>
 </div>
 <header>
   <a class="help-link header-help" href="ayuda.html">Ayuda</a>
@@ -43,7 +43,7 @@
     <button id="tab-config"><span class="desktop-label">Configuración</span><span class="mobile-label">Config.</span></button>
     <a class="help-link nav-help" href="ayuda.html">Ayuda</a>
   </nav>
-  <div class="app-version">800v087</div>
+  <div class="app-version">800v088</div>
 </header>
 
 <div id="offline-status" class="offline-status" role="status" aria-live="polite" hidden>
@@ -96,7 +96,7 @@
     <div id="group-content" hidden>
       <div class="card"><p id="group-selected-people"></p><button type="button" class="ghost" id="group-configure-people">Configurar otros viajeros</button></div>
       <div class="card"><div class="section-head"><h2>Gastos de grupo</h2><div class="actions"><button type="button" class="btn" id="group-new-meal">Nuevo gasto</button><button type="button" class="ghost" id="meal-with-agenda">Nuevo gasto con agenda</button><button type="button" class="btn ghost" id="group-resume">Recuperar borrador local</button></div></div><p class="small">Importes en euros. Cada actividad puede tener asistentes distintos. El reparto conserva exactamente los céntimos del ticket.</p><div id="group-meals"></div></div>
-      <div class="card"><h2>Resumen del grupo</h2><p class="small">Saldo positivo: a recuperar. Negativo: a pagar. Los borradores no intervienen.</p><div id="group-balances"></div></div>
+      <div class="card"><h2>Resumen del grupo</h2><p class="small">Abre el nombre de una persona para editar un gasto o preparar su informe diario o total. En rojo aparecen quienes tienen pagos pendientes contigo.</p><div id="group-balances"></div></div>
     </div>
   </section>
 
@@ -573,7 +573,7 @@
     <div class="actions"><button type="button" class="btn ghost" id="group-save-draft">Guardar borrador</button><button type="button" class="btn" id="group-close-meal">Cerrar y guardar comida</button><button type="button" class="ghost" id="group-cancel-meal" title="Salir sin guardar los cambios de esta edición">Cancelar</button></div>
   </form>
 </dialog>
-<dialog id="group-receipt-dialog" class="modal group-dialog" aria-labelledby="group-receipt-title"><h2 id="group-receipt-title">Justificante individual</h2><label>Justificante por<select id="receipt-scope"><option value="meal">Concepto</option><option value="day">Día del gasto</option><option value="trip">Viaje completo</option></select></label><label><input id="receipt-detail" type="checkbox"> Detallar artículos</label><label for="group-receipt-person">Persona</label><select id="group-receipt-person"></select><div id="group-receipt-content"></div><p id="group-receipt-message" role="status"></p><div class="actions"><button type="button" class="btn" id="group-receipt-share" disabled>Compartir imagen</button><button type="button" class="btn ghost" id="group-receipt-download" disabled>Descargar imagen</button><button type="button" class="ghost" id="group-receipt-close">Cerrar</button></div></dialog>
+<dialog id="group-receipt-dialog" class="modal group-dialog" aria-labelledby="group-receipt-title"><h2 id="group-receipt-title">Justificante individual</h2><label id="receipt-period">Informe<select id="receipt-scope"><option value="meal">Concepto</option><option value="day">Informe diario</option><option value="trip">Informe total del viaje</option></select></label><label id="receipt-day-label" hidden>Día<select id="receipt-day"></select></label><div id="receipt-edit-box" hidden><label>Gasto que quieres editar<select id="receipt-edit-choice"></select></label><button type="button" id="receipt-edit-open">Editar gasto</button></div><label><input id="receipt-detail" type="checkbox"> Detallar artículos</label><label for="group-receipt-person">Persona</label><select id="group-receipt-person"></select><div id="group-receipt-content"></div><p id="group-receipt-message" role="status"></p><div class="actions"><button type="button" class="btn" id="group-receipt-share" disabled>Compartir imagen</button><button type="button" class="btn ghost" id="group-receipt-download" disabled>Descargar imagen</button><button type="button" class="ghost" id="group-receipt-close">Cerrar</button></div></dialog>
 <dialog id="group-payment-dialog" class="modal" aria-labelledby="group-payment-title"><form id="group-payment-form"><h2 id="group-payment-title">Registrar devolución parcial o completa</h2><p id="group-payment-message" role="status"></p><input type="hidden" id="group-payment-meal"><p id="group-payment-context" class="small"></p><label>Aplicar devolución a<select id="group-scope"><option value="meal">Este concepto</option><option value="day">Gastos de este día</option><option value="trip">Viaje completo</option></select></label><p id="group-payment-to"></p><label for="group-payment-from">Quién devuelve</label><select id="group-payment-from" required></select><label for="group-payment-amount">Importe devuelto (€)</label><input id="group-payment-amount" inputmode="decimal" required><label id="group-final-label"><input type="checkbox" id="group-final"> Liquidación final: asumo la diferencia pendiente</label><label for="group-payment-date">Fecha</label><input type="date" id="group-payment-date" required><label id="group-payment-account-label" for="group-payment-account">Cuenta real (si yo envío o recibo)</label><select id="group-payment-account" aria-describedby="group-payment-account-help"></select><p id="group-payment-account-help" class="small"></p><p class="small">Registra únicamente devoluciones ya realizadas. Anular un registro corrige la contabilidad; no devuelve dinero físicamente.</p><div class="actions"><button class="btn" type="submit" id="group-payment-save">Guardar devolución</button><button class="ghost" type="button" id="group-payment-close">Cancelar</button></div></form></dialog>
 
 
@@ -1423,26 +1423,26 @@
 </dialog>
 
 <script src="vendor/maplibre/maplibre-gl.js?v=5.24.0"></script>
-<script src="timeline-import.js?v=800v087"></script>
-<script src="gpx-import.js?v=800v087"></script>
-<script src="timeline-routing.js?v=800v087"></script>
-<script src="map-model.js?v=800v087"></script>
-<script src="ticket-camera.js?v=800v087"></script>
-<script src="tourism-photos.js?v=800v087"></script>
-<script src="city-guide.js?v=800v087"></script>
-<script src="receipt-access.js?v=800v087"></script>
-<script src="expense-receipt-ai.js?v=800v087"></script>
-<script src="group-meals.js?v=800v087"></script>
-<script src="group-ledger.js?v=800v087"></script>
-<script src="group-store.js?v=800v087"></script>
-<script src="group-receipt.js?v=800v087"></script>
-<script src="group-travelers.js?v=800v087"></script>
-<script src="group-ui.js?v=800v087"></script>
-<script src="preparation.js?v=800v087"></script>
-<script src="app.bundle.js?v=800v087"></script>
+<script src="timeline-import.js?v=800v088"></script>
+<script src="gpx-import.js?v=800v088"></script>
+<script src="timeline-routing.js?v=800v088"></script>
+<script src="map-model.js?v=800v088"></script>
+<script src="ticket-camera.js?v=800v088"></script>
+<script src="tourism-photos.js?v=800v088"></script>
+<script src="city-guide.js?v=800v088"></script>
+<script src="receipt-access.js?v=800v088"></script>
+<script src="expense-receipt-ai.js?v=800v088"></script>
+<script src="group-meals.js?v=800v088"></script>
+<script src="group-ledger.js?v=800v088"></script>
+<script src="group-store.js?v=800v088"></script>
+<script src="group-receipt.js?v=800v088"></script>
+<script src="group-travelers.js?v=800v088"></script>
+<script src="group-ui.js?v=800v088"></script>
+<script src="preparation.js?v=800v088"></script>
+<script src="app.bundle.js?v=800v088"></script>
 <script>
   if ('serviceWorker' in navigator) {
-    const pageVersion = '800v087';
+    const pageVersion = '800v088';
     const hadControllerAtStart = Boolean(navigator.serviceWorker.controller);
     let refreshing = false;
     let pendingUpdateVersion = '';
@@ -1497,7 +1497,7 @@
       }
     });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js?v=800v087', { updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=800v088', { updateViaCache: 'none' })
         .then(registration => {
           const warmCurrentWorker = () => {
             const worker = navigator.serviceWorker.controller || registration.active;

@@ -18,11 +18,15 @@
   function receiptMeals(){
     const scope=$('#receipt-scope').value;
     if(scope==='meal')return [receiptMeal];
-    return receiptGroup.meals.filter(m=>m.status==='closed'&&(scope==='trip'||m.date===receiptMeal.date)).sort((a,b)=>a.date.localeCompare(b.date));
+    return receiptGroup.meals.filter(m=>m.status==='closed'&&(scope==='trip'||m.date===$('#receipt-day').value)).sort((a,b)=>a.date.localeCompare(b.date));
   }
   function receiptOptions(){
     const meals=receiptMeals(),select=$('#group-receipt-person');
     select.innerHTML=options(receiptGroup.participants.filter(p=>meals.some(m=>m.attendees.includes(p.id))),select.value,'Elige una persona');
+  }
+  function updateReceiptExpenses(){
+    const id=$('#group-receipt-person').value;
+    $('#receipt-edit-choice').innerHTML=receiptMeals().filter(m=>m.attendees.includes(id)).map(m=>`<option value="${esc(m.id)}">${esc(m.date.split('-').reverse().join('/')+' · '+m.name)}</option>`).join('');
   }
   async function renderReceipt(){
     const sequence=++receiptSequence;receiptFiles=[];
@@ -34,7 +38,7 @@
     const receipt={...entries[0].part};
     if(scope!=='meal'||!detailed){
       receipt.mealName=scope==='trip'?'Viaje · '+trip().nombre:scope==='day'?'Gastos del día':receiptMeal.name;
-      receipt.date=scope==='trip'?'':receiptMeal.date;
+      receipt.date=scope==='trip'?'':scope==='day'?$('#receipt-day').value:receiptMeal.date;
       receipt.payerName=[...new Set(entries.map(e=>e.part.payerName))].join(', ');
       receipt.coveredLabel='Devuelto o cubierto';
       for(const field of ['totalCents','paidCents','remainingCents'])receipt[field]=sum(entries.map(e=>e.part),field);
@@ -53,10 +57,26 @@
       $('#group-receipt-message').textContent=files.length>1?`Justificante preparado en ${files.length} imágenes. Al compartir, elige WhatsApp y el destinatario.`:'Imagen preparada. Al compartir, elige WhatsApp y el destinatario.';
     }catch(error){if(sequence===receiptSequence)message(error.message,true,'#group-receipt-message');}
   }
-  function openReceipt(group,meal){
+  function openReceipt(group,meal,personId=''){
     receiptGroup=JSON.parse(JSON.stringify(group));receiptMeal=receiptGroup.meals.find(value=>value.id===meal.id);
-    $('#receipt-scope').value='meal';$('#receipt-scope').disabled=casualMode;
-    $('#receipt-detail').checked=true;$('#group-receipt-person').value='';receiptOptions();
+    const summary=Boolean(personId);
+    $('#group-receipt-title').textContent=summary?'Informe de '+name(group,personId):'Justificante individual';
+    $('#receipt-period').hidden=!summary;
+    $('#receipt-scope option[value="meal"]').hidden=summary;
+    $('#receipt-scope').value=summary?'trip':'meal';
+    $('#receipt-detail').checked=!summary;
+    $('#group-receipt-person').disabled=summary;
+    $('#group-receipt-person').value='';receiptOptions();
+    $('#group-receipt-person').value=personId;
+    $('#receipt-day-label').hidden=true;
+    $('#receipt-edit-box').hidden=!summary;
+    if(summary){
+      const meals=receiptMeals().filter(m=>m.attendees.includes(personId));
+      const days=[...new Set(meals.map(m=>m.date))];
+      $('#receipt-day').innerHTML=days.map(day=>`<option value="${esc(day)}">${esc(day.split('-').reverse().join('/'))}</option>`).join('');
+      $('#receipt-day').value=days.at(-1);
+      updateReceiptExpenses();
+    }
     $('#group-receipt-dialog').showModal();return renderReceipt();
   }
   function showAICode(visible) {
@@ -276,7 +296,11 @@
     $('#group-selected-people').textContent='Participantes del viaje: '+(ordered(group.participants.filter(person=>person.active)).map(person=>person.name).join(', ')||'ninguno seleccionado. Abre Configurar otros viajeros.');
     const balances=group.meals.some(meal=>meal.status==='closed')?ordered(api().balances(group).filter(row=>row.active||row.consumed||row.advanced||row.sent||row.received)):[];
     const owedTotal=balances.reduce((total,row)=>total+Math.max(0,-row.balance),0);
-    $('#group-balances').innerHTML=balances.length?`<div class="table-wrap"><table><thead><tr><th>Viajero</th><th>Consumido</th><th>Adelantado</th><th>Devuelto</th><th>Recibido</th><th>Saldo</th></tr></thead><tbody>${balances.map(row=>`<tr><td>${esc(row.name)}</td><td>${api().money(row.consumed)}</td><td>${api().money(row.advanced)}</td><td>${api().money(row.sent)}</td><td>${api().money(row.received)}</td><td${row.balance<0?' class="group-balance-negative"':''}>${api().money(row.balance)} ${row.balance>0?'a recuperar':row.balance<0?'a pagar':'saldado'}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total</th>${['consumed','advanced','sent','received'].map(key=>`<td>${api().money(sum(balances,key))}</td>`).join('')}<td><small class="group-balance-totals">Pendiente de liquidar</small><span${owedTotal>0?' class="group-balance-negative"':''}>${api().money(owedTotal)}</span></td></tr></tfoot></table></div>`:'<p class="small">El resumen aparecerá al cerrar el primer gasto.</p>';
+    const owedToMe=new Map();
+    for(const meal of group.meals.filter(m=>m.status==='closed'&&m.payerId===group.selfId)){
+      for(const row of api().mealPayments(group,meal))owedToMe.set(row.id,(owedToMe.get(row.id)||0)+row.remaining);
+    }
+    $('#group-balances').innerHTML=balances.length?`<div class="table-wrap"><table><thead><tr><th>Viajero</th><th>Me debe</th><th>Consumido</th><th>Adelantado</th><th>Devuelto</th><th>Recibido</th><th>Saldo</th></tr></thead><tbody>${balances.map(row=>`<tr class="${owedToMe.get(row.id)>0?'owes-me':''}"><td>${!casualMode&&group.meals.some(m=>m.status==='closed'&&m.attendees.includes(row.id))?`<button type="button" class="report-name" data-summary-person="${esc(row.id)}">${esc(row.name)}</button>`:esc(row.name)}</td><td>${api().money(owedToMe.get(row.id)||0)}</td><td>${api().money(row.consumed)}</td><td>${api().money(row.advanced)}</td><td>${api().money(row.sent)}</td><td>${api().money(row.received)}</td><td>${api().money(row.balance)} ${row.balance>0?'a recuperar':row.balance<0?'a pagar':'saldado'}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total</th><td>${api().money([...owedToMe.values()].reduce((s,n)=>s+n,0))}</td>${['consumed','advanced','sent','received'].map(key=>`<td>${api().money(sum(balances,key))}</td>`).join('')}<td><small class="group-balance-totals">Pendiente de liquidar</small><span${owedTotal>0?' class="group-balance-negative"':''}>${api().money(owedTotal)}</span></td></tr></tfoot></table></div>`:'<p class="small">El resumen aparecerá al cerrar el primer gasto.</p>';
     const mealTotals={amount:0,pending:0};
     const mealRows=group.meals.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map((meal,index)=>{
       const closed=meal.status==='closed';
@@ -758,7 +782,17 @@
       if(button.dataset.groupCollect){const meal=group.meals.find(meal=>meal.id===button.dataset.groupCollect);return openPayment(group,meal);}
     });
     $('#group-payment-from').onchange=paymentAmount;
-    $('#receipt-scope').onchange=safe(()=>{$('#receipt-detail').checked=$('#receipt-scope').value==='meal';receiptOptions();return renderReceipt();},'#group-receipt-message');
+    const openSummary=safe(event=>{
+      const id=event.target.closest('[data-summary-person]')?.dataset.summaryPerson;
+      if(!id||$('#group-receipt-dialog').open)return;
+      const group=current(),meal=group.meals.find(m=>m.status==='closed'&&m.attendees.includes(id));
+      if(meal)return openReceipt(group,meal,id);
+    });
+    $('#group-balances').onclick=openSummary;
+    $('#group-balances').ondblclick=openSummary;
+    $('#receipt-edit-open').onclick=safe(()=>{const id=$('#receipt-edit-choice').value;if(id){$('#group-receipt-dialog').close();return openMeal(id);}});
+    $('#receipt-scope').onchange=safe(()=>{$('#receipt-day-label').hidden=$('#receipt-scope').value!=='day';$('#receipt-detail').checked=false;updateReceiptExpenses();return renderReceipt();},'#group-receipt-message');
+    $('#receipt-day').onchange=safe(()=>{updateReceiptExpenses();return renderReceipt();},'#group-receipt-message');
     $('#receipt-detail').onchange=safe(renderReceipt,'#group-receipt-message');
     $('#group-receipt-person').onchange=safe(renderReceipt,'#group-receipt-message');
     $('#group-receipt-close').onclick=()=>$('#group-receipt-dialog').close();
