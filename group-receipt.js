@@ -45,10 +45,10 @@
       }
       if(last){
         y+=12;pair('Total consumido',receipt.totalCents,true);y+=48;
-        pair(receipt.isPayer?'Cubierto por ti':'Ya devuelto',receipt.paidCents);y+=48;
+        pair(receipt.coveredLabel||(receipt.isPayer?'Cubierto por ti':'Ya devuelto'),receipt.paidCents);y+=48;
         pair('Pendiente',receipt.remainingCents,true);y+=64;
       }else y+=25;
-      context.font='22px sans-serif';context.fillStyle='#526174';context.fillText(last?'Desglose del reparto de la comida.':'Continúa en la siguiente imagen.',50,y);
+      context.font='22px sans-serif';context.fillStyle='#526174';context.fillText(last?'Justificante de gastos de grupo.':'Continúa en la siguiente imagen.',50,y);
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
       if(!blob)throw new Error('No se pudo crear la imagen. Vuelve a abrir el justificante.');
       const slug=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').slice(0,55)||'comida';

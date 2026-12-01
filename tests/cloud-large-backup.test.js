@@ -77,7 +77,7 @@ test('una copia de datos superior al límite se guarda por partes y se recupera 
     headers: { 'x-sync-key': key }
   }));
   const context = vm.createContext({
-    Blob, Buffer, FileReader: TestFileReader, TextEncoder, crypto: webcrypto,
+    Blob, Buffer, AbortSignal, FileReader: TestFileReader, TextEncoder, crypto: webcrypto,
     CLOUD_ATTACHMENT_CHUNK_CHARS: 2_500_000,
     CLOUD_ATTACHMENT_CHECK_BATCH: 75,
     CLOUD_INLINE_DATA_LIMIT_BYTES: 5_300_000,

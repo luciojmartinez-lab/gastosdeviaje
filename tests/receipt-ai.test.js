@@ -320,3 +320,11 @@ test('PDF de gasto llega intacto a Gemini y conserva las imágenes',async()=>{
  }
  const h=harness();assert.equal((await h.handler(h.request({mode:'expense',image:'data:application/pdf;base64,'+Buffer.alloc(48).toString('base64')}))).status,400);assert.equal(h.inferences().length,0);
 });
+
+test('un impuesto omitido no oculta líneas fiables ni modifica el total impreso',()=>{
+ const data={...receipt,totalCents:receipt.totalCents+100};
+ const result=normalizeReceiptProposal(data);
+ assert.equal(result.itemsStatus,'review');
+ assert.equal(result.fields.total,data.totalCents/100);
+ assert.deepEqual(result.recognizedItems.map(i=>i.name),receipt.items.map(i=>i.name));
+});

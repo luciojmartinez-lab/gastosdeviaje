@@ -87,6 +87,7 @@ export function normalizeReceiptProposal(value, {photoCount=1} = {}) {
   const date=assemblyValid?receiptCalendarDate(value.date,value.uncertain?.date):null,time=assemblyValid?receiptClockTime(value.time,value.uncertain?.time):null;
   const proposal = [...items.map(item => `${Number.isFinite(item.quantity) ? item.quantity : '?'} ${item.name || 'Concepto ilegible'} ${amount(item.amountCents)}`), `TOTAL ${amount(total)}`].join('\n');
   return {
+    recognizedItems: assemblyValid ? items.filter(i=>i.name && !i.uncertain && validAmount(i.amountCents) && Number.isFinite(i.quantity) && i.quantity>0 && i.quantity<=1000) : [],
     text: proposal, itemText: reconciled ? proposal : '', itemsStatus: reconciled ? 'reconciled' : 'review',
     fields: { merchant: text(value.merchant, 160), total: total === null ? null : total / 100, ...(date?{date}:{}), ...(time?{time}:{}) },
     provider: 'google', warnings

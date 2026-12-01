@@ -50,18 +50,23 @@
         adjust(fromId, -amount); adjust(toId, amount);
       };
       for (const meal of closed) {
-        const own = api.allocation(meal).totals[group.selfId] || 0;
+        const own = api.advanceDetails(group,meal).own;
+        let expenseCategory=category;
+        if(meal.kind&&meal.kind!=='Comida'){
+          expenseCategory=[...snapshot.categorias,...operations.filter(op=>op.store==='categorias').map(op=>op.data)].find(c=>!c.parentId&&c.nombre===meal.kind);
+          if(!expenseCategory){expenseCategory={id:++counters.categorias,nombre:meal.kind,parentId:null};operations.push({store:'categorias',type:'put',data:expenseCategory});}
+        }
         if (own) {
           const source = `meal:${meal.id}`;
           const previous = oldExpenses.find(g => g.groupSource === source);
           newExpenses.push({ ...previous, id: idFor('gastos', source, oldExpenses), groupTripId: trip.id, groupSource: source,
             viajeId: trip.id, fecha: meal.date, hora: meal.time || '00:00', cuentaId: clearing.id, moneda: 'EUR', importe: own / 100, importeEur: own / 100,
-            catId: category.id, subcatId: null, desc: `${meal.name} · mi parte de la comida del grupo`, extraImages: [], createdAt: previous?.createdAt || now, updatedAt: now });
+            catId: expenseCategory.id, subcatId: null, desc: `${meal.name} · mi parte del gasto de grupo`, extraImages: [], createdAt: previous?.createdAt || now, updatedAt: now });
           adjust(clearing.id, -own);
         }
-        if (meal.payerId === group.selfId) transfer(`advance:${meal.id}`, meal.date, realAccount(meal.accountId).id, clearing.id, meal.totalCents, `${meal.name} · pago completo al restaurante`);
+        if (meal.payerId === group.selfId) transfer(`advance:${meal.id}`, meal.date, realAccount(meal.accountId).id, clearing.id, meal.totalCents, `${meal.name} · pago completo del gasto`);
       }
-      for (const payment of group.settlements.filter(payment => !payment.voided)) {
+      for (const payment of group.settlements.filter(payment => !payment.voided && payment.kind!=='assumed')) {
         const meal = closed.find(m => m.id === payment.mealId);
         if (payment.fromId === group.selfId) transfer(`settlement:${payment.id}`, payment.date, realAccount(payment.accountId).id, clearing.id, payment.amountCents, `${meal.name} · devolución al compañero que pagó`);
         if (payment.toId === group.selfId) transfer(`settlement:${payment.id}`, payment.date, clearing.id, realAccount(payment.accountId).id, payment.amountCents, `${meal.name} · devolución recibida`);

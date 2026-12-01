@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Cuaderno de Bitácora por Lucio J Martínez</title>
-  <link rel="manifest" href="manifest.webmanifest?v=800v085">
+  <link rel="manifest" href="manifest.webmanifest?v=800v086">
   <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css?v=5.24.0">
-  <link rel="stylesheet" href="styles.css?v=800v085">
+  <link rel="stylesheet" href="styles.css?v=800v086">
   <link rel="preload" as="image" href="assets/bitacora-splash-mobile.png" media="(max-width: 640px)">
   <meta name="theme-color" content="#fffaf4">
   <link rel="icon" href="assets/train-book-32.png" sizes="32x32" type="image/png">
@@ -27,7 +27,7 @@
     <span></span>
   </div>
   <p>Preparando el viaje...</p>
-  <div class="app-loading-release"><strong>Versión 800v085 · 20/11/2026</strong></div>
+  <div class="app-loading-release"><strong>Versión 800v086 · 01/12/2026</strong></div>
 </div>
 <header>
   <a class="help-link header-help" href="ayuda.html">Ayuda</a>
@@ -43,7 +43,7 @@
     <button id="tab-config"><span class="desktop-label">Configuración</span><span class="mobile-label">Config.</span></button>
     <a class="help-link nav-help" href="ayuda.html">Ayuda</a>
   </nav>
-  <div class="app-version">800v085</div>
+  <div class="app-version">800v086</div>
 </header>
 
 <div id="offline-status" class="offline-status" role="status" aria-live="polite" hidden>
@@ -92,10 +92,10 @@
   </section>
 
   <section id="view-grupo" style="display:none">
-    <div class="card"><h2>Grupo → Comidas</h2><label for="group-trip">Viaje o cena puntual</label><select id="group-trip"></select><p id="group-message" role="status"></p><p id="group-empty">Selecciona un único viaje para gestionar su grupo.</p></div>
+    <div class="card"><h2>Grupo → Gastos compartidos</h2><label for="group-trip">Viaje o cena puntual</label><select id="group-trip"></select><p id="group-message" role="status"></p><p id="group-empty">Selecciona un único viaje para gestionar su grupo.</p></div>
     <div id="group-content" hidden>
       <div class="card"><p id="group-selected-people"></p><button type="button" class="ghost" id="group-configure-people">Configurar otros viajeros</button></div>
-      <div class="card"><div class="section-head"><h2>Comidas</h2><div class="actions"><button type="button" class="btn" id="group-new-meal">Nueva comida</button><button type="button" class="ghost" id="meal-with-agenda">Nueva comida con agenda</button><button type="button" class="btn ghost" id="group-resume">Recuperar borrador local</button></div></div><p class="small">Importes en euros. Cada comida puede tener asistentes distintos. El reparto conserva exactamente los céntimos del ticket.</p><div id="group-meals"></div></div>
+      <div class="card"><div class="section-head"><h2>Gastos de grupo</h2><div class="actions"><button type="button" class="btn" id="group-new-meal">Nuevo gasto</button><button type="button" class="ghost" id="meal-with-agenda">Nuevo gasto con agenda</button><button type="button" class="btn ghost" id="group-resume">Recuperar borrador local</button></div></div><p class="small">Importes en euros. Cada actividad puede tener asistentes distintos. El reparto conserva exactamente los céntimos del ticket.</p><div id="group-meals"></div></div>
       <div class="card"><h2>Resumen del grupo</h2><p class="small">Saldo positivo: a recuperar. Negativo: a pagar. Los borradores no intervienen.</p><div id="group-balances"></div></div>
     </div>
   </section>
@@ -556,14 +556,14 @@
 </dialog>
 <dialog id="group-meal-dialog" class="modal group-dialog" aria-labelledby="group-meal-title">
   <form id="group-meal-form">
-    <div class="section-head"><h2 id="group-meal-title">Revisar comida del grupo</h2><button type="button" class="ghost" id="group-close-editor">Cerrar y conservar borrador local</button></div>
+    <div class="section-head"><h2 id="group-meal-title">Revisar gasto del grupo</h2><button type="button" class="ghost" id="group-close-editor">Cerrar y conservar borrador local</button></div>
     <p id="group-meal-message" role="status"></p><button type="button" class="ghost" id="group-rebase">Revisar borrador sobre la versión actual del grupo</button>
-    <div class="row2"><div><label for="group-meal-name">Restaurante / nombre de la comida</label><input id="group-meal-name" maxlength="160"></div><div><label for="group-meal-date">Fecha</label><input type="date" id="group-meal-date"></div><div><label for="group-meal-time">Hora del ticket (opcional)</label><input type="time" id="group-meal-time"></div></div><p id="group-ticket-datetime" class="small" role="status"></p>
+    <div class="row2"><div><label>Tipo de actividad<select id="group-kind"><option>Comida</option><option>Taxi</option><option>Entradas culturales</option><option>Otra actividad</option></select></label><label>Sitio o establecimiento<input id="group-place" maxlength="160"></label><label for="group-meal-name">Nombre del gasto</label><input id="group-meal-name" maxlength="160"></div><div><label for="group-meal-date">Fecha</label><input type="date" id="group-meal-date"></div><div><label for="group-meal-time">Hora del ticket (opcional)</label><input type="time" id="group-meal-time"></div></div><p id="group-ticket-datetime" class="small" role="status"></p>
     <label for="group-meal-file">Añadir fotos del ticket (opcional)</label><input type="file" id="group-meal-file" accept="image/jpeg,image/png,image/webp" multiple><p class="small">Hasta 8 fotos del mismo ticket. Puedes añadirlas en varias veces. Fotografía de arriba abajo con una o dos líneas de solapamiento; incluye siempre los precios y el total final. Ordena las fotos antes de leerlas.</p><div id="group-meal-ticket"></div><div class="group-ticket-read-actions"><button type="button" class="btn" id="group-ai-read" disabled>Leer con Gemini gratis · Recomendado</button><button type="button" class="btn ghost" id="group-ocr">Leer foto con OCR local</button></div>
     <details id="group-ai-panel"><summary>Opciones de Gemini y autorización</summary><p class="small">Al pulsar el botón se enviarán las fotos de este ticket a Google en el orden mostrado. Los viajeros y sus cuentas no se envían. Google puede utilizar los datos del nivel gratuito para mejorar sus productos. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Condiciones de Google</a>.</p><p id="group-ai-status" role="status"></p><div id="group-ai-access-entry"><label for="group-ai-code">Código de acceso a la IA gratuita</label><div class="group-code-field"><input id="group-ai-code" type="text" data-access-code="hidden" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="button" class="ghost" id="group-ai-toggle-code" aria-label="Mostrar código" title="Mostrar código" aria-pressed="false" aria-controls="group-ai-code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle><path class="code-eye-slash" d="m3 3 18 18"></path></svg></button></div><p class="small">Se guarda al introducirlo y se comparte con Gastos, aunque Google no pueda leer el ticket.</p></div><div id="group-ai-access-saved" hidden><p class="small">Código recordado en este dispositivo.</p><button type="button" class="ghost" id="group-ai-change-code">Cambiar código</button><button type="button" class="ghost" id="group-ai-forget-code">Olvidar código</button></div><p id="group-ai-code-status" class="small" role="status"></p><label class="check-option"><input type="checkbox" id="group-ai-consent" checked> Autorizo enviar las fotos de este ticket a Google para leerlo</label><button type="button" class="btn" id="group-ai-read-confirm" disabled>Leer ahora con Gemini</button><div id="group-ocr-progress-wrap" hidden><label for="group-ocr-progress">Progreso de la lectura</label><progress id="group-ocr-progress" max="100" value="0"></progress><output id="group-ocr-counter" aria-live="polite">0% · 0 s</output></div><details id="group-ai-notes"><summary>Cuota de uso y notas de lectura</summary><p id="group-ai-usage" class="small"></p><p class="small">Si no detecta el total a la primera, puedes volver a pulsar para intentarlo otra vez. A veces la segunda lectura lo reconoce. Revisa siempre el resultado; cada intento cuenta para la cuota gratuita.</p><p class="small">Solo funciona sin facturación vinculada. Si se agota la cuota o no puede verificarse la gratuidad, se detiene sin pasar a pago.</p></details></details>
     <details id="group-text-panel"><summary>Texto reconocido / propuesta OCR</summary><label for="group-meal-text">Revisa o pega el texto reconocido</label><textarea id="group-meal-text" rows="8"></textarea><button type="button" class="ghost" id="group-parse-text">Proponer conceptos desde este texto</button><p id="group-parse-message" role="status" aria-live="polite"></p><div id="group-parse-replace" hidden><button type="button" class="btn" id="group-parse-confirm">Sustituir conceptos</button><button type="button" class="ghost" id="group-parse-keep">Conservar actuales</button></div></details>
-    <fieldset><legend>Asistentes a esta comida</legend><p class="small">Los compartidos se reparten entre estos asistentes. Si retiras a alguien, revisa sus asignaciones individuales: no se eliminan automáticamente.</p><div id="group-meal-attendees" class="group-attendees"></div><button type="button" class="ghost" id="meal-add-guest">Añadir comensal</button></fieldset>
-    <div class="row3"><div><label for="group-meal-total">Total del ticket (€)</label><input id="group-meal-total" inputmode="decimal"></div><div><label for="group-meal-payer">Quién pagó al restaurante</label><select id="group-meal-payer"></select></div><div><label for="group-meal-account">Cuenta real para mi adelanto</label><select id="group-meal-account"></select></div></div>
+    <fieldset><legend>Participantes en este gasto</legend><p class="small">Los compartidos se reparten entre estos asistentes. Si retiras a alguien, revisa sus asignaciones individuales: no se eliminan automáticamente.</p><div id="group-meal-attendees" class="group-attendees"></div><button type="button" class="ghost" id="meal-add-guest">Añadir comensal</button></fieldset>
+    <div class="row3"><div><label for="group-meal-total">Total del ticket (€)</label><input id="group-meal-total" inputmode="decimal"></div><div><label for="group-meal-payer">Quién adelantó el dinero</label><select id="group-meal-payer"></select></div><div><label for="group-meal-account">Cuenta real para mi adelanto</label><select id="group-meal-account"></select></div></div>
     <p class="small">Indica el importe total de cada línea, no el precio unitario. Pan y agua reconocidos por OCR se proponen como compartidos; puedes cambiarlo.</p>
     <div id="group-meal-items"></div><button type="button" class="btn ghost" id="group-add-item">Añadir concepto manual</button>
     <p id="group-meal-check" role="status"></p><div id="group-meal-totals"></div>
@@ -573,8 +573,8 @@
     <div class="actions"><button type="button" class="btn ghost" id="group-save-draft">Guardar borrador</button><button type="button" class="btn" id="group-close-meal">Cerrar y guardar comida</button><button type="button" class="ghost" id="group-cancel-meal" title="Salir sin guardar los cambios de esta edición">Cancelar</button></div>
   </form>
 </dialog>
-<dialog id="group-receipt-dialog" class="modal group-dialog" aria-labelledby="group-receipt-title"><h2 id="group-receipt-title">Justificante individual</h2><label for="group-receipt-person">Persona</label><select id="group-receipt-person"></select><div id="group-receipt-content"></div><p id="group-receipt-message" role="status"></p><div class="actions"><button type="button" class="btn" id="group-receipt-share" disabled>Compartir imagen</button><button type="button" class="btn ghost" id="group-receipt-download" disabled>Descargar imagen</button><button type="button" class="ghost" id="group-receipt-close">Cerrar</button></div></dialog>
-<dialog id="group-payment-dialog" class="modal" aria-labelledby="group-payment-title"><form id="group-payment-form"><h2 id="group-payment-title">Registrar devolución parcial o completa</h2><p id="group-payment-message" role="status"></p><input type="hidden" id="group-payment-meal"><p id="group-payment-context" class="small"></p><p id="group-payment-to"></p><label for="group-payment-from">Quién devuelve</label><select id="group-payment-from" required></select><label for="group-payment-amount">Importe devuelto (€)</label><input id="group-payment-amount" inputmode="decimal" required><label for="group-payment-date">Fecha</label><input type="date" id="group-payment-date" required><label id="group-payment-account-label" for="group-payment-account">Cuenta real (si yo envío o recibo)</label><select id="group-payment-account" aria-describedby="group-payment-account-help"></select><p id="group-payment-account-help" class="small"></p><p class="small">Registra únicamente devoluciones ya realizadas. Anular un registro corrige la contabilidad; no devuelve dinero físicamente.</p><div class="actions"><button class="btn" type="submit" id="group-payment-save">Guardar devolución</button><button class="ghost" type="button" id="group-payment-close">Cancelar</button></div></form></dialog>
+<dialog id="group-receipt-dialog" class="modal group-dialog" aria-labelledby="group-receipt-title"><h2 id="group-receipt-title">Justificante individual</h2><label>Justificante por<select id="receipt-scope"><option value="meal">Concepto</option><option value="day">Día del gasto</option><option value="trip">Viaje completo</option></select></label><label><input id="receipt-detail" type="checkbox"> Detallar artículos</label><label for="group-receipt-person">Persona</label><select id="group-receipt-person"></select><div id="group-receipt-content"></div><p id="group-receipt-message" role="status"></p><div class="actions"><button type="button" class="btn" id="group-receipt-share" disabled>Compartir imagen</button><button type="button" class="btn ghost" id="group-receipt-download" disabled>Descargar imagen</button><button type="button" class="ghost" id="group-receipt-close">Cerrar</button></div></dialog>
+<dialog id="group-payment-dialog" class="modal" aria-labelledby="group-payment-title"><form id="group-payment-form"><h2 id="group-payment-title">Registrar devolución parcial o completa</h2><p id="group-payment-message" role="status"></p><input type="hidden" id="group-payment-meal"><p id="group-payment-context" class="small"></p><label>Aplicar devolución a<select id="group-scope"><option value="meal">Este concepto</option><option value="day">Gastos de este día</option><option value="trip">Viaje completo</option></select></label><p id="group-payment-to"></p><label for="group-payment-from">Quién devuelve</label><select id="group-payment-from" required></select><label for="group-payment-amount">Importe devuelto (€)</label><input id="group-payment-amount" inputmode="decimal" required><label id="group-final-label"><input type="checkbox" id="group-final"> Liquidación final: asumo la diferencia pendiente</label><label for="group-payment-date">Fecha</label><input type="date" id="group-payment-date" required><label id="group-payment-account-label" for="group-payment-account">Cuenta real (si yo envío o recibo)</label><select id="group-payment-account" aria-describedby="group-payment-account-help"></select><p id="group-payment-account-help" class="small"></p><p class="small">Registra únicamente devoluciones ya realizadas. Anular un registro corrige la contabilidad; no devuelve dinero físicamente.</p><div class="actions"><button class="btn" type="submit" id="group-payment-save">Guardar devolución</button><button class="ghost" type="button" id="group-payment-close">Cancelar</button></div></form></dialog>
 
 
 <footer>App PWA offline - IndexedDB - Español</footer>
@@ -1423,26 +1423,26 @@
 </dialog>
 
 <script src="vendor/maplibre/maplibre-gl.js?v=5.24.0"></script>
-<script src="timeline-import.js?v=800v085"></script>
-<script src="gpx-import.js?v=800v085"></script>
-<script src="timeline-routing.js?v=800v085"></script>
-<script src="map-model.js?v=800v085"></script>
-<script src="ticket-camera.js?v=800v085"></script>
-<script src="tourism-photos.js?v=800v085"></script>
-<script src="city-guide.js?v=800v085"></script>
-<script src="receipt-access.js?v=800v085"></script>
-<script src="expense-receipt-ai.js?v=800v085"></script>
-<script src="group-meals.js?v=800v085"></script>
-<script src="group-ledger.js?v=800v085"></script>
-<script src="group-store.js?v=800v085"></script>
-<script src="group-receipt.js?v=800v085"></script>
-<script src="group-travelers.js?v=800v085"></script>
-<script src="group-ui.js?v=800v085"></script>
-<script src="preparation.js?v=800v085"></script>
-<script src="app.bundle.js?v=800v085"></script>
+<script src="timeline-import.js?v=800v086"></script>
+<script src="gpx-import.js?v=800v086"></script>
+<script src="timeline-routing.js?v=800v086"></script>
+<script src="map-model.js?v=800v086"></script>
+<script src="ticket-camera.js?v=800v086"></script>
+<script src="tourism-photos.js?v=800v086"></script>
+<script src="city-guide.js?v=800v086"></script>
+<script src="receipt-access.js?v=800v086"></script>
+<script src="expense-receipt-ai.js?v=800v086"></script>
+<script src="group-meals.js?v=800v086"></script>
+<script src="group-ledger.js?v=800v086"></script>
+<script src="group-store.js?v=800v086"></script>
+<script src="group-receipt.js?v=800v086"></script>
+<script src="group-travelers.js?v=800v086"></script>
+<script src="group-ui.js?v=800v086"></script>
+<script src="preparation.js?v=800v086"></script>
+<script src="app.bundle.js?v=800v086"></script>
 <script>
   if ('serviceWorker' in navigator) {
-    const pageVersion = '800v085';
+    const pageVersion = '800v086';
     const hadControllerAtStart = Boolean(navigator.serviceWorker.controller);
     let refreshing = false;
     let pendingUpdateVersion = '';
@@ -1497,7 +1497,7 @@
       }
     });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js?v=800v085', { updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=800v086', { updateViaCache: 'none' })
         .then(registration => {
           const warmCurrentWorker = () => {
             const worker = navigator.serviceWorker.controller || registration.active;

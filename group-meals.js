@@ -215,6 +215,7 @@
       if (!Number.isSafeInteger(payment.amountCents) || payment.amountCents <= 0) throw new Error('El cobro debe ser mayor que cero.');
       const paid = group.settlements.filter(p => !p.voided && p.mealId === meal.id && p.fromId === payment.fromId).reduce((sum, p) => sum + p.amountCents, 0);
       if (paid > (allocation(meal).totals[payment.fromId] || 0)) throw new Error('El cobro supera la parte pendiente de esa persona.');
+      if(payment.kind==='assumed' && payment.toId!==group.selfId)throw new Error('Solo puedes asumir tus propias diferencias.');
       if (!validDate(payment.date)) throw new Error('Indica la fecha de la devolución.');
     }
     return group;
@@ -233,13 +234,14 @@
       for (const [id, amount] of Object.entries(allocation(meal).totals)) rows[id].consumed += amount;
       rows[meal.payerId].advanced += meal.totalCents;
     }
-    for (const payment of group.settlements.filter(p => !p.voided)) { rows[payment.fromId].sent += payment.amountCents; rows[payment.toId].received += payment.amountCents; }
+    for (const payment of group.settlements.filter(p => !p.voided)) { if(payment.kind==='assumed'){rows[payment.fromId].consumed-=payment.amountCents;rows[payment.toId].consumed+=payment.amountCents;continue;} rows[payment.fromId].sent += payment.amountCents; rows[payment.toId].received += payment.amountCents; }
     return Object.values(rows).map(row => ({ ...row, balance: row.advanced - row.consumed + row.sent - row.received }));
   }
   function advanceDetails(group,meal){
-    const own=allocation(meal).totals[group.selfId]||0;
+    const assumed=group.settlements.filter(p=>!p.voided&&p.mealId===meal.id&&p.kind==='assumed').reduce((n,p)=>n+p.amountCents,0);
+    const own=(allocation(meal).totals[group.selfId]||0)+assumed;
     const advanced=meal.payerId===group.selfId?meal.totalCents:0;
-    const received=group.settlements.filter(payment=>!payment.voided&&payment.mealId===meal.id&&payment.toId===group.selfId).reduce((total,payment)=>total+payment.amountCents,0);
+    const received=group.settlements.filter(payment=>!payment.voided&&payment.mealId===meal.id&&payment.kind!=='assumed'&&payment.toId===group.selfId).reduce((total,payment)=>total+payment.amountCents,0);
     return {own,advanced,received,pending:advanced?Math.max(0,advanced-own-received):0};
   }
   function parseItems(text) {
@@ -283,7 +285,13 @@
       rows.push({name:item.name,label:item.name+(item.common?' (común)':shared?' (compartido)':''),amountCents:split(item.amountCents,shares)[participantId]});
     }
     const payment=mealPayments(group,meal).find(row=>row.id===participantId);
-    return {participantName:person.name,mealName:meal.name,date:meal.date,payerName:group.participants.find(person=>person.id===meal.payerId)?.name||'',isPayer:participantId===meal.payerId,rows,totalCents:payment.due,paidCents:payment.paid,remainingCents:payment.remaining};
+    let adjustment=0;
+    for(const payment of group.settlements.filter(p=>p.kind==='assumed'&&!p.voided&&p.mealId===meal.id)){
+      if(payment.fromId===participantId)adjustment-=payment.amountCents;
+      if(payment.toId===participantId)adjustment+=payment.amountCents;
+    }
+    if(adjustment)rows.push({name:'Ajuste',label:adjustment>0?'Diferencia asumida':'Diferencia asumida por quien adelantó el dinero',amountCents:adjustment});
+    return {participantName:person.name,mealName:meal.name,date:meal.date,payerName:group.participants.find(person=>person.id===meal.payerId)?.name||'',isPayer:participantId===meal.payerId,rows,totalCents:payment.due+adjustment,paidCents:payment.paid+adjustment,remainingCents:payment.remaining};
   }
   function summary(group, meal) {
     const result = allocation(meal);

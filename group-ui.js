@@ -15,13 +15,36 @@
     travelerEditingId=null;$('#group-people').value='';$('#traveler-surnames').value='';
     $('#traveler-editor-title').textContent='Añadir viajero';$('#group-add-people').textContent='Añadir viajero al catálogo';$('#traveler-cancel-edit').hidden=true;
   }
+  function receiptMeals(){
+    const scope=$('#receipt-scope').value;
+    if(scope==='meal')return [receiptMeal];
+    return receiptGroup.meals.filter(m=>m.status==='closed'&&(scope==='trip'||m.date===receiptMeal.date)).sort((a,b)=>a.date.localeCompare(b.date));
+  }
+  function receiptOptions(){
+    const meals=receiptMeals(),select=$('#group-receipt-person');
+    select.innerHTML=options(receiptGroup.participants.filter(p=>meals.some(m=>m.attendees.includes(p.id))),select.value,'Elige una persona');
+  }
   async function renderReceipt(){
     const sequence=++receiptSequence;receiptFiles=[];
     $('#group-receipt-share').disabled=true;$('#group-receipt-download').disabled=true;
     $('#group-receipt-content').innerHTML='';$('#group-receipt-message').textContent='';$('#group-receipt-message').classList.remove('error');
     const id=$('#group-receipt-person').value;if(!id)return;
-    const receipt=api().personalReceipt(receiptGroup,receiptMeal,id);
-    $('#group-receipt-content').innerHTML=`<h3>${esc(receipt.participantName)} · ${esc(receipt.mealName)}</h3><p>${esc(receipt.date.split('-').reverse().join('/'))} · Pagó: ${esc(receipt.payerName)}</p><table class="group-receipt-table"><thead><tr><th>Concepto</th><th>Tu importe</th></tr></thead><tbody>${receipt.rows.map(row=>`<tr><td>${esc(row.label)}</td><td>${api().money(row.amountCents)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total consumido</th><td>${api().money(receipt.totalCents)}</td></tr><tr><th scope="row">${receipt.isPayer?'Cubierto por ti':'Ya devuelto'}</th><td>${api().money(receipt.paidCents)}</td></tr><tr><th scope="row">Pendiente</th><td>${api().money(receipt.remainingCents)}</td></tr></tfoot></table><p class="small">Los importes compartidos muestran solo su parte. Desglose del reparto de la comida.</p>`;
+    const scope=$('#receipt-scope').value, detailed=$('#receipt-detail').checked;
+    const entries=receiptMeals().filter(m=>m.attendees.includes(id)).map(meal=>({meal,part:api().personalReceipt(receiptGroup,meal,id)}));
+    const receipt={...entries[0].part};
+    if(scope!=='meal'||!detailed){
+      receipt.mealName=scope==='trip'?'Viaje · '+trip().nombre:scope==='day'?'Gastos del día':receiptMeal.name;
+      receipt.date=scope==='trip'?'':receiptMeal.date;
+      receipt.payerName=[...new Set(entries.map(e=>e.part.payerName))].join(', ');
+      receipt.coveredLabel='Devuelto o cubierto';
+      for(const field of ['totalCents','paidCents','remainingCents'])receipt[field]=sum(entries.map(e=>e.part),field);
+      receipt.rows=entries.flatMap(({meal,part})=>{
+        const date=meal.date.split('-').reverse().join('/');
+        const label=[date,meal.kind||'Comida',meal.name,meal.place].filter((v,i,arr)=>v&&arr.indexOf(v)===i).join(' · ');
+        return detailed?part.rows.map(row=>({...row,label:label+' · '+row.label})):[{label,amountCents:part.totalCents}];
+      });
+    }
+    $('#group-receipt-content').innerHTML=`<h3>${esc(receipt.participantName)} · ${esc(receipt.mealName)}</h3><p>${esc(receipt.date.split('-').reverse().join('/'))} · Pagó: ${esc(receipt.payerName)}</p><table class="group-receipt-table"><thead><tr><th>Concepto</th><th>Tu importe</th></tr></thead><tbody>${receipt.rows.map(row=>`<tr><td>${esc(row.label)}</td><td>${api().money(row.amountCents)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total consumido</th><td>${api().money(receipt.totalCents)}</td></tr><tr><th scope="row">${receipt.coveredLabel||(receipt.isPayer?'Cubierto por ti':'Ya devuelto')}</th><td>${api().money(receipt.paidCents)}</td></tr><tr><th scope="row">Pendiente</th><td>${api().money(receipt.remainingCents)}</td></tr></tfoot></table><p class="small">Los importes compartidos muestran solo su parte.</p>`;
     $('#group-receipt-message').textContent='Preparando imagen…';
     try{
       const files=await (host.prepareReceipt||root.TravelGroupReceipt.createFiles)(receipt);
@@ -32,7 +55,8 @@
   }
   function openReceipt(group,meal){
     receiptGroup=JSON.parse(JSON.stringify(group));receiptMeal=receiptGroup.meals.find(value=>value.id===meal.id);
-    $('#group-receipt-person').innerHTML=options(group.participants.filter(person=>meal.attendees.includes(person.id)),'','Elige una persona');
+    $('#receipt-scope').value='meal';$('#receipt-scope').disabled=casualMode;
+    $('#receipt-detail').checked=true;$('#group-receipt-person').value='';receiptOptions();
     $('#group-receipt-dialog').showModal();return renderReceipt();
   }
   function showAICode(visible) {
@@ -128,9 +152,21 @@
     // Editing replaces this payment; exclude its previous amount from the pending calculation.
     return api().mealPayments({...paymentGroup,settlements:paymentGroup.settlements.filter(payment=>payment.id!==paymentId)},meal);
   }
+  function scopedMeals(meal){
+    const scope=$('#group-scope').value;
+    if(scope==='meal')return [meal];
+    return paymentGroup.meals.filter(m=>m.status==='closed'&&m.payerId===meal.payerId&&(scope==='trip'||m.date===meal.date)).sort((a,b)=>a.date.localeCompare(b.date));
+  }
+  function scopedRows(meal){
+    const totals=new Map();
+    for(const entry of scopedMeals(meal))for(const row of paymentRows(entry)){
+      if(row.remaining>0)totals.set(row.id,(totals.get(row.id)||0)+row.remaining);
+    }
+    return [...totals].map(([id,remaining])=>({id,remaining}));
+  }
   function paymentAmount() {
     const meal=paymentGroup?.meals.find(meal=>meal.id===$('#group-payment-meal').value);
-    const row=meal && paymentRows(meal).find(row=>row.id===$('#group-payment-from').value);
+    const row=meal && scopedRows(meal).find(row=>row.id===$('#group-payment-from').value);
     $('#group-payment-amount').value=row?.remaining>0?amount(row.remaining):'';
     paymentAccountState();
   }
@@ -144,8 +180,18 @@
   }
   function openPayment(group,meal,id=null,selectedTrip=trip()) {
     const payment=id && group.settlements.find(payment=>payment.id===id&&!payment.voided&&payment.mealId===meal.id);
+    if(payment?.kind==='assumed')throw new Error('Anula el ajuste para corregirlo.');
     if(id&&!payment)throw new Error('Esta devolución ya no se puede editar.');
     paymentGroup=JSON.parse(JSON.stringify(group));paymentId=payment?.id||null;
+    $('#group-scope').value='meal';
+    $('#group-scope').disabled=!!payment||selectedTrip.id===casualId;
+    $('#group-final').checked=false;
+    $('#group-final-label').hidden=!!payment||meal.payerId!==group.selfId;
+    $('#group-scope').onchange=()=>{
+      const rows=scopedRows(meal);
+      $('#group-payment-from').innerHTML=options(rows.map(row=>({id:row.id,name:name(group,row.id)+' · '+api().money(row.remaining)})),'','Quién devuelve');
+      $('#group-final').checked=false;paymentAmount();
+    };
     $('#group-payment-title').textContent=payment?'Editar devolución':'Registrar devolución parcial o completa';
     $('#group-payment-save').textContent=payment?'Guardar cambios':'Guardar devolución';
     $('#group-payment-message').textContent='';$('#group-payment-meal').value=meal.id;
@@ -230,7 +276,7 @@
     $('#group-selected-people').textContent='Participantes del viaje: '+(ordered(group.participants.filter(person=>person.active)).map(person=>person.name).join(', ')||'ninguno seleccionado. Abre Configurar otros viajeros.');
     const balances=group.meals.some(meal=>meal.status==='closed')?ordered(api().balances(group).filter(row=>row.active||row.consumed||row.advanced||row.sent||row.received)):[];
     const owedTotal=balances.reduce((total,row)=>total+Math.max(0,-row.balance),0);
-    $('#group-balances').innerHTML=balances.length?`<div class="table-wrap"><table><thead><tr><th>Viajero</th><th>Consumido</th><th>Adelantado</th><th>Devuelto</th><th>Recibido</th><th>Saldo</th></tr></thead><tbody>${balances.map(row=>`<tr><td>${esc(row.name)}</td><td>${api().money(row.consumed)}</td><td>${api().money(row.advanced)}</td><td>${api().money(row.sent)}</td><td>${api().money(row.received)}</td><td${row.balance<0?' class="group-balance-negative"':''}>${api().money(row.balance)} ${row.balance>0?'a recuperar':row.balance<0?'a pagar':'saldado'}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total</th>${['consumed','advanced','sent','received'].map(key=>`<td>${api().money(sum(balances,key))}</td>`).join('')}<td><small class="group-balance-totals">Pendiente de liquidar</small><span${owedTotal>0?' class="group-balance-negative"':''}>${api().money(owedTotal)}</span></td></tr></tfoot></table></div>`:'<p class="small">El resumen aparecerá al cerrar la primera comida.</p>';
+    $('#group-balances').innerHTML=balances.length?`<div class="table-wrap"><table><thead><tr><th>Viajero</th><th>Consumido</th><th>Adelantado</th><th>Devuelto</th><th>Recibido</th><th>Saldo</th></tr></thead><tbody>${balances.map(row=>`<tr><td>${esc(row.name)}</td><td>${api().money(row.consumed)}</td><td>${api().money(row.advanced)}</td><td>${api().money(row.sent)}</td><td>${api().money(row.received)}</td><td${row.balance<0?' class="group-balance-negative"':''}>${api().money(row.balance)} ${row.balance>0?'a recuperar':row.balance<0?'a pagar':'saldado'}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total</th>${['consumed','advanced','sent','received'].map(key=>`<td>${api().money(sum(balances,key))}</td>`).join('')}<td><small class="group-balance-totals">Pendiente de liquidar</small><span${owedTotal>0?' class="group-balance-negative"':''}>${api().money(owedTotal)}</span></td></tr></tfoot></table></div>`:'<p class="small">El resumen aparecerá al cerrar el primer gasto.</p>';
     const mealTotals={amount:0,pending:0};
     const mealRows=group.meals.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map((meal,index)=>{
       const closed=meal.status==='closed';
@@ -240,9 +286,9 @@
       if(closed){mealTotals.amount+=meal.totalCents;mealTotals.pending+=pending;}
       const pendingMarkup=pending>0?`<span class="expense-pending">${api().money(pending)}<small>Pendiente</small></span>`:'';
       const date=meal.date?meal.date.split('-').reverse().join('/'):'Sin fecha';
-      return `<tr class="group-meal-row" data-group-meal-row="${esc(meal.id)}"><td class="group-meal-date"><time datetime="${esc(meal.date)}">${esc(date)}</time></td><td><button type="button" class="group-meal-toggle" data-group-toggle="${esc(meal.id)}" aria-expanded="${expanded}" aria-controls="${detailId}"><span aria-hidden="true">${expanded?'−':'+'}</span><span>${esc(meal.name||'Comida sin nombre')}</span></button>${closed?'':'<span class="badge group-meal-draft">Borrador</span>'}</td><td class="group-meal-amount"><span class="expense-own-amount">${Number.isSafeInteger(meal.totalCents)?api().money(meal.totalCents):'Por revisar'}</span>${pendingMarkup}</td></tr><tr id="${detailId}" class="group-meal-body"${expanded?'':' hidden'}><td colspan="3"><article class="group-meal-card"><p><span class="badge">${closed?'Cerrada':'Borrador'}</span> ${esc(meal.date)}${meal.time?' · '+esc(meal.time):''} · ${meal.attendees.length} asistentes · ${Number.isSafeInteger(meal.totalCents)?api().money(meal.totalCents):'Total por revisar'}${closed?` · Pagó ${esc(name(group,meal.payerId))}`:''}</p><div class="actions"><button class="btn ghost" type="button" data-group-edit="${esc(meal.id)}">${closed?'Revisar / corregir':'Continuar'}</button>${closed?`<button class="btn ghost" type="button" data-group-share="${esc(meal.id)}">Compartir resumen</button>${casualMode?`<button type="button" data-copy-casual="${esc(meal.id)}">Copiar resumen</button><button type="button" data-group-delete="${esc(meal.id)}">Borrar cena</button>`:''}<button class="btn ghost" type="button" data-group-receipt="${esc(meal.id)}">Justificante individual</button><button class="btn ghost" type="button" data-group-collect="${esc(meal.id)}">Registrar devolución</button>`:`<button class="ghost" type="button" data-group-delete="${esc(meal.id)}">Eliminar borrador</button>`}</div>${closed?`<div class="table-wrap"><table><thead><tr><th>Asistente</th><th>Consumo</th><th>Devuelto / cubierto</th><th>Pendiente</th></tr></thead><tbody>${payments.map(row=>`<tr><td>${esc(name(group,row.id))}</td><td>${api().money(row.due)}</td><td>${api().money(row.paid)}</td><td>${api().money(row.remaining)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total</th>${['due','paid','remaining'].map(key=>`<td>${api().money(sum(payments,key))}</td>`).join('')}</tr></tfoot></table></div>`:''}${group.settlements.filter(payment=>payment.mealId===meal.id).map(payment=>`<p class="group-payment">${esc(payment.date||'')} · ${esc(name(group,payment.fromId))} → ${esc(name(group,payment.toId))}: ${api().money(payment.amountCents)} ${payment.voided?`<strong>Anulada: ${esc(payment.voidReason)}</strong>`:`<span class="group-payment-actions"><button type="button" class="ghost" data-group-payment-edit="${esc(payment.id)}" aria-label="Editar devolución de ${esc(name(group,payment.fromId))}">Editar</button><button type="button" class="ghost" data-group-void="${esc(payment.id)}">Anular registro</button></span>`}</p>`).join('')}</article></td></tr>`;
+      return `<tr class="group-meal-row" data-group-meal-row="${esc(meal.id)}"><td class="group-meal-date"><time datetime="${esc(meal.date)}">${esc(date)}</time></td><td><button type="button" class="group-meal-toggle" data-group-toggle="${esc(meal.id)}" aria-expanded="${expanded}" aria-controls="${detailId}"><span aria-hidden="true">${expanded?'−':'+'}</span><span>${esc((meal.kind && meal.kind!=='Comida'?meal.kind+' · ':'')+(meal.name||'Gasto sin nombre'))}</span></button>${closed?'':'<span class="badge group-meal-draft">Borrador</span>'}</td><td class="group-meal-amount"><span class="expense-own-amount">${Number.isSafeInteger(meal.totalCents)?api().money(meal.totalCents):'Por revisar'}</span>${pendingMarkup}</td></tr><tr id="${detailId}" class="group-meal-body"${expanded?'':' hidden'}><td colspan="3"><article class="group-meal-card"><p><span class="badge">${closed?'Cerrada':'Borrador'}</span> ${esc(meal.date)}${meal.time?' · '+esc(meal.time):''} · ${meal.attendees.length} asistentes · ${Number.isSafeInteger(meal.totalCents)?api().money(meal.totalCents):'Total por revisar'}${closed?` · Pagó ${esc(name(group,meal.payerId))}`:''}</p><div class="actions"><button class="btn ghost" type="button" data-group-edit="${esc(meal.id)}">${closed?'Revisar / corregir':'Continuar'}</button>${closed?`<button class="btn ghost" type="button" data-group-share="${esc(meal.id)}">Compartir resumen</button>${casualMode?`<button type="button" data-copy-casual="${esc(meal.id)}">Copiar resumen</button><button type="button" data-group-delete="${esc(meal.id)}">Borrar cena</button>`:''}<button class="btn ghost" type="button" data-group-receipt="${esc(meal.id)}">Justificante individual</button><button class="btn ghost" type="button" data-group-collect="${esc(meal.id)}">Registrar devolución</button>`:`<button class="ghost" type="button" data-group-delete="${esc(meal.id)}">Eliminar borrador</button>`}</div>${closed?`<div class="table-wrap"><table><thead><tr><th>Asistente</th><th>Consumo</th><th>Devuelto / cubierto</th><th>Pendiente</th></tr></thead><tbody>${payments.map(row=>`<tr><td>${esc(name(group,row.id))}</td><td>${api().money(row.due)}</td><td>${api().money(row.paid)}</td><td>${api().money(row.remaining)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total</th>${['due','paid','remaining'].map(key=>`<td>${api().money(sum(payments,key))}</td>`).join('')}</tr></tfoot></table></div>`:''}${group.settlements.filter(payment=>payment.mealId===meal.id).map(payment=>`<p class="group-payment">${payment.kind==='assumed'?'Diferencia asumida · ':''}${esc(payment.date||'')} · ${esc(name(group,payment.fromId))} → ${esc(name(group,payment.toId))}: ${api().money(payment.amountCents)} ${payment.voided?`<strong>Anulada: ${esc(payment.voidReason)}</strong>`:`<span class="group-payment-actions"><button type="button" class="ghost" ${payment.kind==='assumed'?'hidden':''} data-group-payment-edit="${esc(payment.id)}" aria-label="Editar devolución de ${esc(name(group,payment.fromId))}">Editar</button><button type="button" class="ghost" data-group-void="${esc(payment.id)}">Anular registro</button></span>`}</p>`).join('')}</article></td></tr>`;
     }).join('');
-    $('#group-meals').innerHTML=mealRows?`<table class="group-meals-table" aria-label="Comidas del viaje"><colgroup><col class="group-meal-date-column"><col><col class="group-meal-amount-column"></colgroup><thead><tr><th scope="col">Fecha</th><th scope="col">Descripción</th><th scope="col" class="group-meal-amount">Importe</th></tr></thead><tbody>${mealRows}</tbody>${group.meals.some(meal=>meal.status==='closed')?`<tfoot><tr><th scope="row" colspan="2">Total cerradas</th><td class="group-meal-amount"><span class="expense-own-amount">${api().money(mealTotals.amount)}</span>${mealTotals.pending>0?`<span class="expense-pending">${api().money(mealTotals.pending)}<small>Pendiente</small></span>`:''}</td></tr></tfoot>`:''}</table>`:'<p class="small">Todavía no hay comidas. Añade viajeros y pulsa Nueva comida.</p>';
+    $('#group-meals').innerHTML=mealRows?`<table class="group-meals-table" aria-label="Gastos del viaje"><colgroup><col class="group-meal-date-column"><col><col class="group-meal-amount-column"></colgroup><thead><tr><th scope="col">Fecha</th><th scope="col">Descripción</th><th scope="col" class="group-meal-amount">Importe</th></tr></thead><tbody>${mealRows}</tbody>${group.meals.some(meal=>meal.status==='closed')?`<tfoot><tr><th scope="row" colspan="2">Total cerradas</th><td class="group-meal-amount"><span class="expense-own-amount">${api().money(mealTotals.amount)}</span>${mealTotals.pending>0?`<span class="expense-pending">${api().money(mealTotals.pending)}<small>Pendiente</small></span>`:''}</td></tr></tfoot>`:''}</table>`:'<p class="small">Todavía no hay gastos. Añade viajeros y pulsa Nuevo gasto.</p>';
     $('#group-new-meal').disabled=saving;
   }
   function stash(force = false) {
@@ -331,8 +377,8 @@
     $('#group-offline-draft-help').hidden=meal.status==='closed';
     meal.items.forEach(item=>{item.mode='weights';});
     restoreAICode();
-    $('#group-meal-name').value=meal.name||'';$('#group-meal-date').value=meal.date||today();$('#group-meal-time').value=meal.time||'';$('#group-ticket-datetime').textContent='';$('#group-meal-total').value=amount(meal.totalCents);
-    $('#group-meal-payer').innerHTML=options(ordered(group.participants.filter(person=>person.active||meal.attendees.includes(person.id)||person.id===meal.payerId)),meal.payerId,'Quién pagó al restaurante');
+    $('#group-place').value=meal.place||'';$('#group-kind').value=meal.kind||'Comida';$('#group-meal-name').value=meal.name||'';$('#group-meal-date').value=meal.date||today();$('#group-meal-time').value=meal.time||'';$('#group-ticket-datetime').textContent='';$('#group-meal-total').value=amount(meal.totalCents);
+    $('#group-meal-payer').innerHTML=options(ordered(group.participants.filter(person=>person.active||meal.attendees.includes(person.id)||person.id===meal.payerId)),meal.payerId,'Quién adelantó el dinero');
     $('#group-meal-account').parentElement.hidden=editor.tripId===casualId;
     $('#group-meal-account').innerHTML=options(accounts(editor.tripId),meal.accountId,'Cuenta real si pagaste tú');
     $('#group-meal-attendees').innerHTML=ordered(group.participants.filter(person=>person.active||meal.attendees.includes(person.id)||(host.getState().travelerCatalog||[]).some(p=>p.id===person.catalogId))).map(person=>`<label class="check-option"><input type="checkbox" data-group-attendee="${esc(person.id)}"${meal.attendees.includes(person.id)?' checked':''}> ${esc(person.name)}</label>`).join('');
@@ -453,6 +499,7 @@
       $('#group-meal-text').value=result.itemText||result.text||'';editor.meal.ocrText=$('#group-meal-text').value;
       editor.meal.ocrUnsafeText=result.itemsStatus==='review'?editor.meal.ocrText:null;
       editor.meal.ocrPhotoChangeText=null;
+      if(!editor.meal.place&&result.fields?.merchant){editor.meal.place=result.fields.merchant;$('#group-place').value=editor.meal.place;}
       if(!editor.meal.name&&result.fields?.merchant){editor.meal.name=result.fields.merchant;$('#group-meal-name').value=editor.meal.name;}
       // Total remains a proposal requiring the user's independent review.
       if(Number.isFinite(result.fields?.total)&&result.fields.total>0){editor.meal.totalCents=Math.round(result.fields.total*100);$('#group-meal-total').value=amount(editor.meal.totalCents);}
@@ -462,7 +509,8 @@
         if(time){editor.meal.time=time;$('#group-meal-time').value=time;}
         $('#group-ticket-datetime').textContent=`Fecha del ticket: ${date?date.split('-').reverse().join('/'):'no legible; se conserva la fecha de la comida'}. Hora: ${time||'no legible; se conserva la hora de la comida'}. Revisa estos datos antes de guardar.`;
       }
-      if(result.itemsStatus==='review'){
+      editor.meal.aiLines=withAI&&result.recognizedItems?.length?{text:editor.meal.ocrText,items:result.recognizedItems}:null;
+      if(result.itemsStatus==='review'&&!editor.meal.aiLines){
         $('#group-meal-reviewed').checked=false;stash();
         message(result.reviewMessage||((result.warnings||[]).join(' ')+' Se ha leído el texto, pero no se han podido emparejar todos los conceptos y precios con el total. No se han sustituido tus conceptos. No pases este texto directamente a conceptos: vuelve a leer las fotos o corrige primero cada línea con su precio.').trim(),true,'#group-meal-message');
         return;
@@ -488,19 +536,21 @@
     if(!editor)return;
     const text=$('#group-meal-text').value;
     if(editor.meal.ocrPhotoChangeText && text.trim()===editor.meal.ocrPhotoChangeText.trim())throw new Error('Las fotos o su orden han cambiado desde esta lectura. Vuelve a leer el ticket completo o corrige el texto mirando todas las fotos.');
-    if(editor.meal.ocrUnsafeText!=null && text.trim()===editor.meal.ocrUnsafeText.trim())throw new Error('Esta lectura tiene conceptos y precios sin emparejar. No se puede pasar directamente a conceptos. Vuelve a leer la foto o corrige el texto mirando el ticket.');
-    const result=api().parseItems(text);
+    const aiLines=editor.meal.aiLines?.text===text?editor.meal.aiLines.items:null;
+    if(!aiLines&&editor.meal.ocrUnsafeText!=null && text.trim()===editor.meal.ocrUnsafeText.trim())throw new Error('Esta lectura tiene conceptos y precios sin emparejar. No se puede pasar directamente a conceptos. Vuelve a leer la foto o corrige el texto mirando el ticket.');
+    const result=aiLines?{items:aiLines.map(i=>({...i,common:api().sharedByDefault(i.name),shares:{}})),ignored:[]}:api().parseItems(text);
     if(!result.items.length)throw new Error('No se han reconocido conceptos fiables. Introdúcelos manualmente; no se ha cambiado la lista.');
-    if(Number.isSafeInteger(editor.meal.totalCents)&&editor.meal.totalCents>0 && result.items.reduce((sum,item)=>sum+item.amountCents,0)!==editor.meal.totalCents)throw new Error('Los conceptos reconocidos no suman el total del ticket. No se ha cambiado la lista: corrige las líneas y sus precios antes de proponerlos.');
+    const delta=Number.isSafeInteger(editor.meal.totalCents)?editor.meal.totalCents-result.items.reduce((n,i)=>n+i.amountCents,0):0;
+    const warning=delta?'Los conceptos no suman el total. Diferencia (total menos conceptos): '+api().money(delta)+'. Revisa o añade la línea que falta. ':'';
     const proposed=api().expandUnits(result.items,api().keepUnitsTogether);
     if(editor.meal.items.length && replaceExisting!==true){
       $('#group-parse-replace').hidden=false;
-      message(`Hay ${editor.meal.items.length} conceptos. La propuesta contiene ${proposed.length}. Pulsa «Sustituir conceptos» para reemplazarlos y revisar sus asignaciones, o conserva los actuales.`,false,'#group-meal-message');
+      message(warning+`Hay ${editor.meal.items.length} conceptos. La propuesta contiene ${proposed.length}. Pulsa «Sustituir conceptos» para reemplazarlos y revisar sus asignaciones, o conserva los actuales.`,false,'#group-meal-message');
       return;
     }
     $('#group-parse-replace').hidden=true;
     editor.meal.ocrText=$('#group-meal-text').value;editor.meal.items=proposed.map(item=>({...item,id:uid(),mode:'weights',participantsConfirmed:false}));openConcepts.clear();$('#group-meal-reviewed').checked=false;renderItems();stash();
-    message(`Propuesta de ${proposed.length} conceptos. ${result.ignored.length} líneas no incorporadas. El total del ticket se revisa aparte.`,false,'#group-meal-message');
+    message(warning+`Propuesta de ${proposed.length} conceptos. ${result.ignored.length} líneas no incorporadas. El total del ticket se revisa aparte.`,false,'#group-meal-message');
   }
   function safe(action,target='#group-message'){return async event=>{try{await action(event);}catch(error){message(error.message||String(error),true,target);}};}
   function mount(callbacks) {
@@ -568,7 +618,7 @@
     $('#group-meal-form').oninput=event=>{
       if(!editor)return;const element=event.target;
       if(element.dataset.groupItemConfirm)return;
-      const fields={'group-meal-name':'name','group-meal-date':'date','group-meal-time':'time','group-meal-total':'totalCents','group-meal-payer':'payerId','group-meal-account':'accountId','group-meal-text':'ocrText'};
+      const fields={'group-place':'place','group-kind':'kind','group-meal-name':'name','group-meal-date':'date','group-meal-time':'time','group-meal-total':'totalCents','group-meal-payer':'payerId','group-meal-account':'accountId','group-meal-text':'ocrText'};
       if(fields[element.id])editor.meal[fields[element.id]]=element.id==='group-meal-total'?readCents(element.value):element.id==='group-meal-account'?(Number(element.value)||null):element.value;
       const item=editor.meal.items.find(item=>item.id===element.closest('[data-group-item]')?.dataset.groupItem);
       if(item&&element.dataset.itemField){const field=element.dataset.itemField;item[field]=field==='amountCents'?readCents(element.value):field==='quantity'?Number(element.value):field==='common'?element.checked:element.value;if(field==='name'&&!Object.values(item.shares||{}).some(value=>Number(value)>0))item.common=api().sharedByDefault(item.name);if(field==='quantity'||field==='name'||field==='common')item.participantsConfirmed=false;}
@@ -587,7 +637,7 @@
       if(element.id!=='group-meal-reviewed')$('#group-meal-reviewed').checked=false;
       preview();stash();
     };
-    $('#group-meal-form').onchange=event=>{const element=event.target;if(element.dataset.groupItemConfirm){const concept=conceptGroups(editor.meal.items).find(group=>group.id===element.dataset.groupItemConfirm);if(concept){if(element.checked&&!openConcepts.has(concept.id)){concept.items.forEach(item=>item.participantsConfirmed=false);openConcepts.add(concept.id);renderItems();stash();}else if(element.checked)closeConcept(concept.id);else{concept.items.forEach(item=>item.participantsConfirmed=false);stash();}}return;}if(element.dataset.groupAttendee){const id=element.dataset.groupAttendee;editor.meal.attendees=element.checked?[...new Set([...editor.meal.attendees,id])]:editor.meal.attendees.filter(value=>value!==id);editor.meal.items.forEach(item=>item.participantsConfirmed=false);$('#group-meal-reviewed').checked=false;$('#group-meal-payer').innerHTML=options(ordered(editor.group.participants.filter(p=>p.active||editor.meal.attendees.includes(p.id)||p.id===editor.meal.payerId)),editor.meal.payerId,'Quién pagó al restaurante');renderItems();stash();}else if(element.dataset.itemField==='quantity')renderItems();else if(element.dataset.itemField==='name'){const editing=editor;setTimeout(()=>{if(editor===editing)renderItems();},0);}};
+    $('#group-meal-form').onchange=event=>{const element=event.target;if(element.dataset.groupItemConfirm){const concept=conceptGroups(editor.meal.items).find(group=>group.id===element.dataset.groupItemConfirm);if(concept){if(element.checked&&!openConcepts.has(concept.id)){concept.items.forEach(item=>item.participantsConfirmed=false);openConcepts.add(concept.id);renderItems();stash();}else if(element.checked)closeConcept(concept.id);else{concept.items.forEach(item=>item.participantsConfirmed=false);stash();}}return;}if(element.dataset.groupAttendee){const id=element.dataset.groupAttendee;editor.meal.attendees=element.checked?[...new Set([...editor.meal.attendees,id])]:editor.meal.attendees.filter(value=>value!==id);editor.meal.items.forEach(item=>item.participantsConfirmed=false);$('#group-meal-reviewed').checked=false;$('#group-meal-payer').innerHTML=options(ordered(editor.group.participants.filter(p=>p.active||editor.meal.attendees.includes(p.id)||p.id===editor.meal.payerId)),editor.meal.payerId,'Quién adelantó el dinero');renderItems();stash();}else if(element.dataset.itemField==='quantity')renderItems();else if(element.dataset.itemField==='name'){const editing=editor;setTimeout(()=>{if(editor===editing)renderItems();},0);}};
     $('#group-meal-items').onclick=safe(event=>{
       const button=event.target.closest('button');if(!button)return;
       if(button.dataset.groupItemValidate){closeConcept(button.dataset.groupItemValidate);return;}
@@ -708,6 +758,8 @@
       if(button.dataset.groupCollect){const meal=group.meals.find(meal=>meal.id===button.dataset.groupCollect);return openPayment(group,meal);}
     });
     $('#group-payment-from').onchange=paymentAmount;
+    $('#receipt-scope').onchange=safe(()=>{$('#receipt-detail').checked=$('#receipt-scope').value==='meal';receiptOptions();return renderReceipt();},'#group-receipt-message');
+    $('#receipt-detail').onchange=safe(renderReceipt,'#group-receipt-message');
     $('#group-receipt-person').onchange=safe(renderReceipt,'#group-receipt-message');
     $('#group-receipt-close').onclick=()=>$('#group-receipt-dialog').close();
     $('#group-receipt-dialog').onclose=()=>{receiptSequence++;receiptFiles=[];};
@@ -721,7 +773,22 @@
       const previous=paymentId?group.settlements.find(payment=>payment.id===paymentId&&!payment.voided):null;
       if(paymentId&&!previous)throw new Error('Esta devolución ya no se puede editar.');
       const payment={...previous,id:previous?.id||uid(),mealId:meal.id,fromId:$('#group-payment-from').value,toId:meal.payerId,amountCents:api().cents($('#group-payment-amount').value),date:$('#group-payment-date').value,accountId:Number($('#group-payment-account').value)||null};
-      if(previous)group.settlements[group.settlements.indexOf(previous)]=payment;else group.settlements.push(payment);
+      if(previous)group.settlements[group.settlements.indexOf(previous)]=payment;
+      else {
+        const entries=scopedMeals(meal).map(entry=>({entry,due:paymentRows(entry).find(row=>row.id===payment.fromId)?.remaining||0})).filter(row=>row.due>0);
+        const pending=sum(entries,'due'),received=payment.amountCents;
+        const final=$('#group-final').checked&&meal.payerId===group.selfId;
+        if(received>pending)throw new Error('El cobro supera el saldo pendiente.');
+        if(!pending||received<0||(!received&&!final))throw new Error('Revisa el importe y el saldo pendiente.');
+        if(final&&received<pending&&!confirm('Recibes '+api().money(received)+' y asumes '+api().money(pending-received)+'. ¿Cerrar este saldo?'))return;
+        let left=received;
+        for(const {entry,due} of entries){
+          const paid=Math.min(left,due);
+          if(paid)group.settlements.push({...payment,id:uid(),mealId:entry.id,amountCents:paid});
+          if(final&&due>paid)group.settlements.push({...payment,id:uid(),mealId:entry.id,kind:'assumed',accountId:null,amountCents:due-paid});
+          left-=paid;
+        }
+      }
       await commit(group,Number($('#group-payment-dialog').dataset.revision),Number($('#group-payment-dialog').dataset.tripId));
       $('#group-payment-dialog').close();message(previous?'Devolución corregida.':'Devolución registrada.');
     },'#group-payment-message');

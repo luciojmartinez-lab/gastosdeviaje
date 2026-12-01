@@ -1027,3 +1027,32 @@ test('cena sin viaje conserva invitados ocasionales y comparte la agenda con los
   assert.doesNotMatch(ui.$('#group-meal-attendees').textContent,/Invitado ocasional/);
  }finally{ui.close();}
 });
+
+test('devoluciones por día y viaje, ajuste final y justificantes resumidos o detallados',async()=>{
+ const ui=await setup({prepareReceipt:async()=>[]});
+ try{
+  await seedExpenseAdvance(ui);
+  const group=ui.w.TravelGroup.normalize(ui.state.viajes[0].group);
+  const original=group.meals[0];
+  group.meals.push({...original,id:'taxi',name:'Traslado',kind:'Taxi',place:'La Orotava'},
+    {...original,id:'entrada',name:'Museo',kind:'Entradas culturales',date:'2026-10-24'});
+  await ui.w.TravelGroupStore.save(ui.db,1,group.revision,group);await ui.load();
+  async function pay(scope,value,final){
+    ui.w.TravelGroupUI.openCollection(1,'adelanto');ui.input('#group-scope',scope);
+    ui.input('#group-payment-from','p1');const pending=ui.$('#group-payment-amount').value;
+    ui.input('#group-payment-amount',value);ui.input('#group-final',final);ui.input('#group-payment-account','2');
+    ui.$('#group-payment-form').dispatchEvent(new ui.w.Event('submit',{bubbles:true,cancelable:true}));
+    await ui.waitFor(()=>!ui.$('#group-payment-dialog').open);return pending;
+  }
+  assert.equal(await pay('day','80',false),'200.00');
+  assert.equal(await pay('trip','219',true),'220.00');
+  assert.equal(ui.state.cuentas.find(a=>a.id===2).saldoActual,299);
+  assert.equal(ui.state.gastos.reduce((s,g)=>s+g.importe,0),91);
+  ui.click('[data-group-receipt="adelanto"]');ui.input('#receipt-scope','day');ui.input('#group-receipt-person','p1');
+  const body=()=>ui.$('#group-receipt-content tbody');
+  assert.equal(body().rows.length,2);assert.match(body().textContent,/La Orotava/);
+  ui.input('#receipt-scope','trip');assert.equal(body().rows.length,3);assert.doesNotMatch(body().textContent,/Plato 1/);
+  ui.input('#receipt-detail',true);assert.match(body().textContent,/Plato 1/);
+  assert.match(body().textContent,/Diferencia asumida/);
+ }finally{ui.close();}
+});
