@@ -125,7 +125,15 @@ test('una copia de datos superior al límite se guarda por partes y se recupera 
   const attachment = await vm.runInContext('cloudDataAttachment(sourceData, "datos.json")', context);
   assert.ok(attachment.parts > 1);
   context.attachments = [attachment];
-  await vm.runInContext('uploadCloudAttachments(attachments, "bloque de datos")', context);
+  const progress=[];
+  context.report=(label,sent,total)=>progress.push({sent,total});
+  context.sendBackupJSON=async(text,onBytes)=>{
+    onBytes(0.5);onBytes(1);return context.fetch(context.SYNC_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','x-sync-key':key},body:text});
+  };
+  await vm.runInContext('uploadCloudAttachments(attachments, "bloque de datos",report)', context);
+  assert.ok(progress.some(row=>row.sent>0&&row.sent<row.total));
+  assert.equal(progress.at(-1).sent,attachment.data.length);
+  assert.equal(progress.at(-1).sent,progress.at(-1).total);
   const ref = await vm.runInContext('cloudDataReference(attachments[0])', context);
   assert.equal(ref.id, createHash('sha256').update(JSON.stringify(data)).digest('hex'));
   assert.equal('data' in ref, false);

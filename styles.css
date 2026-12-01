@@ -6178,3 +6178,6 @@ footer {
 }
 
 input[data-access-code="hidden"] { -webkit-text-security: disc; }
+
+.backup-upload-status span:last-child{flex:1;min-width:0}
+#backup-meter{width:100%;accent-color:#176cb6}

@@ -17,7 +17,7 @@ test('la sincronizacion guarda una marca local de ultima sync confirmada', () =>
   assert.match(html, /id="sync-last-status"/);
   assert.match(app, /recordSuccessfulSync\('download'/);
   assert.match(app, /recordSuccessfulSync\('upload'/);
-  assert.match(app, /uploadCloudSnapshot\(\{ backupData: data, backupName: filename \}\);\s*recordSuccessfulSync\('upload'/);
+  assert.match(app, /uploadCloudSnapshot\(\{ backupData: data, backupName: filename,onProgress:reportBackupProgress \}\);\s*recordSuccessfulSync\('upload'/);
   assert.match(help, /recuerda la .ltima sincronizaci.n confirmada/);
 });
 

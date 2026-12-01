@@ -1,6 +1,6 @@
 const DB_NAME = 'gastos_viaje_db';
 const DB_VERSION = 10;
-const APP_VERSION = '800v086';
+const APP_VERSION = '800v087';
 const BLOG_TRANSIT_CITY_VALUE = '__transit__';
 const ROUTE_STOP_ROLE_DESTINATION = 'destination';
 const ROUTE_STOP_ROLE_TRANSIT = 'transit';
@@ -2954,7 +2954,7 @@ function parseTimelineFileInWorker(file, trip) {
       }));
   }
   return new Promise((resolve, reject) => {
-    const worker = new Worker('./timeline-import-worker.js?v=800v086');
+    const worker = new Worker('./timeline-import-worker.js?v=800v087');
     worker.addEventListener('message', event => {
       const payload = event.data || {};
       if (payload.type === 'status') {
@@ -3965,7 +3965,7 @@ async function readImageMetadataForFile(file) {
       && typeof file.arrayBuffer === 'function';
     if ((!imageGpsCache.has(file) || !imageDateTimeCache.has(file)) && canContainExif) {
       try {
-        imageLocationModulePromise ||= import('./image-location.js?v=800v086');
+        imageLocationModulePromise ||= import('./image-location.js?v=800v087');
         const locationReader = await imageLocationModulePromise;
         const buffer = await file.arrayBuffer();
         const exifPoint = locationReader.extractImageGpsFromArrayBuffer(buffer);
@@ -4895,7 +4895,7 @@ async function recognizeExpenseTicketSource(prefix, source, options = {}) {
     setTicketOcrStatus(prefix, options.preparingMessage
       || `Preparando lectura en ${languages.map(ticketOcrLanguageName).join(', ')}…`);
     await warmTicketOcrLanguages(languages);
-    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v086');
+    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v087');
     const ocr = await ticketOcrModulePromise;
     const result = await ocr.recognizeTicket(source.source, {
       type: source.type,
@@ -5031,7 +5031,7 @@ async function readLensTicketText(prefix, text, options = {}) {
   if (!sourceText) return null;
   try {
     setTicketOcrStatus(prefix, 'Analizando el texto reconocido por Google Lens…');
-    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v086');
+    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v087');
     const ocr = await ticketOcrModulePromise;
     const fields = ocr.extractTicketFields(sourceText);
     if (fields.merchant) {
@@ -5585,7 +5585,7 @@ async function imageViewerExportBlob(record) {
   const point = storedImageCoordinates(record);
   const blob = record?.blob;
   if (!blob || !point || !/jpe?g/i.test(String(record.type || blob.type || ''))) return blob;
-  imageLocationModulePromise ||= import('./image-location.js?v=800v086');
+  imageLocationModulePromise ||= import('./image-location.js?v=800v087');
   const metadata = await imageLocationModulePromise;
   return metadata.embedGpsInJpegBlob(blob, point.latitude, point.longitude);
 }
@@ -5866,8 +5866,22 @@ async function prepareCloudBackupData(sourceData) {
   };
 }
 
-async function syncAction(body) {
-  const response = await fetch(SYNC_ENDPOINT, {
+function sendBackupJSON(text,onBytes){
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();
+    xhr.open('POST',SYNC_ENDPOINT);
+    xhr.setRequestHeader('Content-Type','application/json');
+    xhr.setRequestHeader('x-sync-key',syncKey());
+    xhr.timeout=90000;
+    xhr.upload.onprogress=e=>{if(e.lengthComputable)onBytes(e.loaded/e.total);};
+    xhr.onload=()=>resolve(new Response(xhr.responseText,{status:xhr.status}));
+    xhr.onerror=()=>reject(new Error('Se interrumpió la conexión durante la subida.'));
+    xhr.ontimeout=()=>reject(new Error('El servidor no respondió en 90 segundos.'));
+    xhr.send(text);
+  });
+}
+async function syncAction(body,onBytes) {
+  const response = onBytes ? await sendBackupJSON(JSON.stringify(body),onBytes) : await fetch(SYNC_ENDPOINT, {
     signal: AbortSignal.timeout(90000),
     method: 'POST',
     headers: {
@@ -5899,26 +5913,24 @@ async function existingCloudAttachmentIds(ids) {
   return existing;
 }
 
-async function uploadCloudAttachments(attachments, label = 'archivo') {
+async function uploadCloudAttachments(attachments, label = 'archivo',onProgress) {
   const unique = Array.from(new Map(attachments.map(item => [item.id, item])).values());
   if (!unique.length) return { total: 0, uploaded: 0, reused: 0 };
   const existing = await existingCloudAttachmentIds(unique.map(item => item.id));
   const missing = unique.filter(item => !existing.has(item.id));
+  const totalBytes=missing.reduce((n,a)=>n+a.data.length,0);
+  let sent=0;
   for (let fileIndex = 0; fileIndex < missing.length; fileIndex += 1) {
     const attachment = missing[fileIndex];
     const total = Math.max(1, Math.ceil(String(attachment.data).length / CLOUD_ATTACHMENT_CHUNK_CHARS));
     for (let part = 0; part < total; part += 1) {
       setSyncMessage(`Subiendo ${label} ${fileIndex + 1} de ${missing.length}, parte ${part + 1} de ${total}`);
-      await syncAction({
-        action: 'put-attachment-part',
-        id: attachment.id,
-        index: part,
-        total,
-        data: String(attachment.data).slice(
-          part * CLOUD_ATTACHMENT_CHUNK_CHARS,
-          (part + 1) * CLOUD_ATTACHMENT_CHUNK_CHARS
-        )
-      });
+      const data=attachment.data.slice(part*CLOUD_ATTACHMENT_CHUNK_CHARS,(part+1)*CLOUD_ATTACHMENT_CHUNK_CHARS);
+      const title='Subiendo '+label+' '+(fileIndex+1)+' de '+missing.length+' · bloque '+(part+1)+' de '+total;
+      const progress=fraction=>onProgress?.(title,sent+Math.round(data.length*fraction),totalBytes);
+      progress(0);
+      await syncAction({action:'put-attachment-part',id:attachment.id,index:part,total,data},onProgress?progress:undefined);
+      progress(1);sent+=data.length;
     }
     await syncAction({
       action: 'commit-attachment',
@@ -6079,7 +6091,7 @@ function isPdfDocument(type, name, data) {
 let pdfViewerControllerPromise;
 async function openPdfDocument(blob,name,viewOptions = {}) {
   try{
-    const viewer=await (pdfViewerControllerPromise ||= import('./pdf-viewer.js?v=800v086').then(module=>module.createPdfViewer(document)));
+    const viewer=await (pdfViewerControllerPromise ||= import('./pdf-viewer.js?v=800v087').then(module=>module.createPdfViewer(document)));
     return await viewer.open(blob,name,viewOptions);
   }catch(error){pdfViewerControllerPromise=null;alert('No se ha podido abrir el visor PDF: '+(error.message||error));}
 }
@@ -6818,12 +6830,19 @@ async function chooseSaveFile(filename, type = 'application/octet-stream', exten
   }
 }
 
-async function writeBlobToFileHandle(handle, blob) {
+async function writeBlobToFileHandle(handle, blob,onProgress) {
   const writable = await handle.createWritable();
   try {
-    await writable.write(blob);
-  } finally {
+    if(onProgress){
+      const step=4*1024*1024;
+      for(let offset=0;offset<blob.size;offset+=step){
+        const end=Math.min(blob.size,offset+step);
+        await writable.write(blob.slice(offset,end));onProgress('Escribiendo la copia local',end,blob.size);
+      }
+    }else await writable.write(blob);
     await writable.close();
+  } catch(error){
+    await writable.abort().catch(()=>{});throw error;
   }
 }
 
@@ -6912,7 +6931,7 @@ async function forgetBackupDirectory() {
   setMessage('#msg-backup', 'Se olvidó la carpeta fija. La próxima copia volverá a preguntar dónde guardarla.');
 }
 
-async function saveBlobToBackupDirectory(filename, blob, requestPermission = true) {
+async function saveBlobToBackupDirectory(filename, blob, requestPermission = true,onProgress) {
   const setting = await getBackupDirectorySetting();
   if (!setting || !setting.handle) return { status: 'unconfigured' };
   try {
@@ -6922,7 +6941,7 @@ async function saveBlobToBackupDirectory(filename, blob, requestPermission = tru
       return { status: 'denied', name: setting.name || setting.handle.name || '' };
     }
     const fileHandle = await setting.handle.getFileHandle(filename, { create: true });
-    await writeBlobToFileHandle(fileHandle, blob);
+    await writeBlobToFileHandle(fileHandle, blob,onProgress);
     return { status: 'saved', name: setting.name || setting.handle.name || '' };
   } catch (error) {
     console.warn('No se pudo guardar en la carpeta fija', error);
@@ -6931,14 +6950,14 @@ async function saveBlobToBackupDirectory(filename, blob, requestPermission = tru
   }
 }
 
-async function saveBlobOnDevice(filename, blob, fallbackLink = null) {
-  const fixedDirectory = await saveBlobToBackupDirectory(filename, blob);
+async function saveBlobOnDevice(filename, blob, fallbackLink = null,onProgress) {
+  const fixedDirectory = await saveBlobToBackupDirectory(filename, blob,true,onProgress);
   if (fixedDirectory.status === 'saved') return 'folder';
   const selection = await chooseSaveFile(filename, blob.type || 'application/octet-stream', '.json');
   if (selection.status === 'cancelled') return 'cancelled';
   if (selection.status === 'selected') {
     try {
-      await writeBlobToFileHandle(selection.handle, blob);
+      await writeBlobToFileHandle(selection.handle, blob,onProgress);
       return 'picker';
     } catch (error) {
       console.warn('No se pudo guardar en la ubicación elegida; se usará Descargas', error);
@@ -7031,6 +7050,8 @@ function backupTimestamp() {
 async function backupBlob(data,onProgress){
   const sections=Object.entries(data).filter(([,value])=>value!==undefined);
   const parts=['{'];
+  const records=sections.reduce((n,[,v])=>n+(Array.isArray(v)?v.length:1),0);
+  let done=0,bytes=0;
   for(const [index,[key,value]] of sections.entries()){
     if(index)parts.push(',');
     parts.push(JSON.stringify(key),':');
@@ -7041,16 +7062,18 @@ async function backupBlob(data,onProgress){
         const json=JSON.stringify(row)??'null';
         if(i)batch.push(',');
         batch.push(json);size+=json.length;
-        if(size>=1048576){parts.push(new Blob(batch));batch=[];size=0;}
+        done++;
+        if(size>=1048576){const chunk=new Blob(batch);parts.push(chunk);bytes+=chunk.size;batch=[];size=0;}
         if(performance.now()-lastPaint>80){
-          onProgress?.('Preparando '+key+' · '+(i+1)+' de '+value.length);
+          onProgress?.('Preparando '+key,bytes+new Blob(batch).size,null,done,records);
           await new Promise(resolve=>setTimeout(resolve,0));
           lastPaint=performance.now();
         }
       }
-      if(batch.length)parts.push(new Blob(batch));
+      if(batch.length){const chunk=new Blob(batch);parts.push(chunk);bytes+=chunk.size;}
       parts.push(']');
-    }else parts.push(JSON.stringify(value));
+    }else {const chunk=new Blob([JSON.stringify(value)]);parts.push(chunk);bytes+=chunk.size;done++;}
+    if(onProgress){onProgress('Preparando la copia local',bytes,null,done,records);await new Promise(resolve=>setTimeout(resolve,0));}
   }
   parts.push('}');
   return new Blob(parts,{type:'application/json'});
@@ -7075,7 +7098,7 @@ async function prepareJsonBackup({ autoDownload = false, scope = 'all', tripId =
   openLink.style.display = 'inline-flex';
   onProgress?.('Guardando el archivo · '+(blob.size/1048576).toFixed(1)+' MB. Si aparece el selector de carpeta, confirma el destino.');
   if ($('#export-panel')) $('#export-panel').style.display = 'none';
-  const saveMethod = autoDownload ? await saveBlobOnDevice(filename, blob, link) : 'prepared';
+  const saveMethod = autoDownload ? await saveBlobOnDevice(filename, blob, link,onProgress) : 'prepared';
   onProgress?.('Actualizando el historial de copias del dispositivo.');
   await recordBackup(filename, scope, data, 'manual');
   return { filename, data, saveMethod };
@@ -10762,7 +10785,7 @@ async function routeItineraryPdf(name, stages, note = '', options = {}) {
     }
   }
   canvas.width = 1; canvas.height = 1;
-  const pdf = await (routeItineraryPdfPromise ||= import('./share-pdf.js?v=800v086'));
+  const pdf = await (routeItineraryPdfPromise ||= import('./share-pdf.js?v=800v087'));
   return pdf.buildImagePdfBlob(pages, {margin: 24});
 }
 
@@ -15610,7 +15633,7 @@ async function blogShareCanvasPdfBlob(canvas) {
     sourceY += sourceHeight;
   }
 
-  blogSharePdfModulePromise ||= import('./share-pdf.js?v=800v086');
+  blogSharePdfModulePromise ||= import('./share-pdf.js?v=800v087');
   const pdfBuilder = await blogSharePdfModulePromise;
   return pdfBuilder.buildImagePdfBlob(pageImages, { pageWidth, pageHeight, margin });
 }
@@ -16599,7 +16622,7 @@ function readBlobAsDataUrl(blob) {
 }
 
 function loadImageFile(file, options = {}) {
-  if(options.maxDimension)return import('./image-decode.js?v=800v086').then(module=>module.decodeImageFile(file,{maxDimension:options.maxDimension,loadFallback:()=>loadImageFile(file)}));
+  if(options.maxDimension)return import('./image-decode.js?v=800v087').then(module=>module.decodeImageFile(file,{maxDimension:options.maxDimension,loadFallback:()=>loadImageFile(file)}));
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const image = new Image();
@@ -18688,7 +18711,7 @@ async function fetchCloudSnapshot() {
   return snapshot;
 }
 
-async function uploadCloudSnapshot({ backupData = null, backupName = '', expectedEtag = undefined } = {}) {
+async function uploadCloudSnapshot({ backupData = null, backupName = '', expectedEtag = undefined, onProgress } = {}) {
   let uploadExpectedEtag = expectedEtag;
   if (uploadExpectedEtag === undefined) {
     const latestMetadata = await fetchCloudMetadata();
@@ -18734,13 +18757,15 @@ async function uploadCloudSnapshot({ backupData = null, backupName = '', expecte
   const attachmentStats = await uploadCloudAttachments([
     ...preparedFull.attachments,
     ...(preparedBackup ? preparedBackup.attachments : [])
-  ]);
-  if (dataAttachments.length) await uploadCloudAttachments(dataAttachments, 'bloque de datos');
+  ],'archivo',onProgress);
+  if (dataAttachments.length) await uploadCloudAttachments(dataAttachments, 'bloque de datos',onProgress);
   const text = JSON.stringify(body);
   if (new TextEncoder().encode(text).byteLength > CLOUD_INLINE_DATA_LIMIT_BYTES) {
     throw new Error('No se pudo dividir la copia en partes suficientemente pequeñas');
   }
-  const response = await fetch(SYNC_ENDPOINT, {
+  const finalBytes=new Blob([text]).size;
+  onProgress?.('Enviando el índice de la copia',0,finalBytes);
+  const response = onProgress ? await sendBackupJSON(text,f=>onProgress('Enviando el índice de la copia',Math.round(f*finalBytes),finalBytes)) : await fetch(SYNC_ENDPOINT, {
     signal: AbortSignal.timeout(90000),
     method: 'POST',
     headers: {
@@ -18756,6 +18781,7 @@ async function uploadCloudSnapshot({ backupData = null, backupName = '', expecte
     throw new Error('No se pudo guardar la copia en Netlify');
   }
   const saved = await response.json();
+  onProgress?.('Verificando la copia en Netlify');
   const verified = await fetchCloudMetadata();
   const savedTime = Date.parse(saved.savedAt || 0);
   const verifiedTime = Date.parse(verified && verified.savedAt || 0);
@@ -19133,6 +19159,7 @@ function showBackupResultSoon(title, detail = '') {
 }
 
 function setBackupUploadState(active, title = 'Subiendo copia a la nube…', detail = 'Puede tardar un poco si contiene fotos o documentos.') {
+  $('#backup-meter').removeAttribute('value');$('#backup-count').textContent='';
   backupCloudUploadInProgress = Boolean(active);
   const status = $('#backup-upload-status');
   if (status) status.hidden = !backupCloudUploadInProgress;
@@ -19149,6 +19176,18 @@ function setBackupUploadState(active, title = 'Subiendo copia a la nube…', det
   }
 }
 
+function reportBackupProgress(detail,bytes,total,records,recordTotal){
+  $('#backup-progress-detail').textContent=detail;
+  const bar=$('#backup-meter'),count=$('#backup-count');
+  const maximum=recordTotal??total, value=records??bytes;
+  if(maximum>0){bar.max=maximum;bar.value=value;}else bar.removeAttribute('value');
+  const mb=n=>(n/1e6).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const fields=[];
+  if(maximum>0)fields.push(Math.floor(100*value/maximum)+' %');
+  if(records!=null)fields.push(records+' de '+recordTotal+' registros');
+  if(bytes!=null)fields.push(mb(bytes)+(total!=null?' de '+mb(total):'')+' MB');
+  count.textContent=fields.join(' · ');
+}
 async function handleBackupDownload() {
   if(backupCloudUploadInProgress)return;
   setBackupUploadState(true, 'Haciendo backup', 'Preparando y guardando la copia local…');
@@ -19156,7 +19195,7 @@ async function handleBackupDownload() {
     await new Promise(resolve => window.requestAnimationFrame(resolve));
     const result = await prepareJsonBackup({
       autoDownload: true,
-      onProgress:text=>setBackupUploadState(true,'Haciendo backup',text),
+      onProgress:reportBackupProgress,
       scope: $('#backup-export-scope').value,
       tripId: $('#backup-export-trip').value
     });
@@ -19176,7 +19215,7 @@ async function handleBackupDownload() {
     if (confirm('La subida a la nube puede tardar un poco, especialmente si la copia contiene fotos o documentos. Mientras se realiza verás el aviso “Subiendo copia a la nube…”. ¿Quieres continuar?')) {
       setBackupUploadState(true, 'Subiendo copia a la nube…', 'Puede tardar un poco si contiene fotos o documentos.');
       try {
-        const saved = await uploadCloudSnapshot({ backupData: data, backupName: filename });
+        const saved = await uploadCloudSnapshot({ backupData: data, backupName: filename,onProgress:reportBackupProgress });
         recordSuccessfulSync('upload', saved, ensureLocalDataUpdatedAt());
         const stats = saved.attachmentStats || {};
         const detail = stats.total
@@ -19658,7 +19697,7 @@ function bindExpenseAIEvents() {
     localBusy:prefix=>!!$(`#${prefix}-ticket-read`)?.dataset.busy,
     sync:syncTicketOcrAvailability,
     hasTranslation:prefix=>!!pendingExpenseTicketTranslations[prefix]?.data,
-    status:async code=>(await import('./receipt-ai.js?v=800v086')).getReceiptAIStatus(fetch,code),
+    status:async code=>(await import('./receipt-ai.js?v=800v087')).getReceiptAIStatus(fetch,code),
     prepare:async prefix=>{
       await pendingExpenseTicketLocationChecks[prefix];
       const source=ticketOcrSource(prefix);if(!source)throw new Error('Selecciona una imagen o un PDF del ticket.');
@@ -19672,7 +19711,7 @@ function bindExpenseAIEvents() {
       if(!(blob instanceof Blob)||!/^image\//.test(blob.type))throw new Error('Selecciona una imagen o un PDF del ticket.');
       return compressGroupTicketPhoto(new File([blob],source.name||'ticket.jpg',{type:blob.type}));
     },
-    read:async(photo,code,progress)=>(await import('./receipt-ai.js?v=800v086')).readReceiptWithAI({ticketData:photo.data},{accessCode:code,consent:true,mode:'expense',categories:expenseAICategoryOptions()},progress),
+    read:async(photo,code,progress)=>(await import('./receipt-ai.js?v=800v087')).readReceiptWithAI({ticketData:photo.data},{accessCode:code,consent:true,mode:'expense',categories:expenseAICategoryOptions()},progress),
     apply:applyExpenseAIProposal
   });
 }
@@ -19728,12 +19767,12 @@ function bindGroupEvents() {
       return photos;
     },
     recognize: async (meal, progress) => {
-      ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v086');
+      ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v087');
       const ocr = await ticketOcrModulePromise;
       return recognizeGroupTicket(meal,progress,ocr.recognizeTicket);
     },
-    aiStatus: async () => (await import('./receipt-ai.js?v=800v086')).getReceiptAIStatus(fetch,ReceiptAccess.get()),
-    recognizeAI: async (meal, options, progress) => (await import('./receipt-ai.js?v=800v086')).readReceiptWithAI(meal, options, progress),
+    aiStatus: async () => (await import('./receipt-ai.js?v=800v087')).getReceiptAIStatus(fetch,ReceiptAccess.get()),
+    recognizeAI: async (meal, options, progress) => (await import('./receipt-ai.js?v=800v087')).readReceiptWithAI(meal, options, progress),
     share: async text => {
       if (navigator.share) { try { await navigator.share({ title: 'Reparto de comida', text }); return; } catch (error) { if (error.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(text); }
@@ -21700,7 +21739,7 @@ async function saveBlogCameraOriginal() {
   const point = storedImageCoordinates(activeBlogImage);
   let exportBlob = file;
   if (point && /jpe?g/i.test(String(file.type || file.name || ''))) {
-    imageLocationModulePromise ||= import('./image-location.js?v=800v086');
+    imageLocationModulePromise ||= import('./image-location.js?v=800v087');
     const metadata = await imageLocationModulePromise;
     exportBlob = await metadata.embedGpsInJpegBlob(file, point.latitude, point.longitude);
   }
