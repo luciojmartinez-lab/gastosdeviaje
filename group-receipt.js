@@ -46,6 +46,10 @@
         context.font=row.dayTotal?'bold 20px sans-serif':'20px sans-serif';context.textAlign='left';context.fillText(String(row.label).replace(/\s+/g,' '),50,y,row.nameWidth);context.textAlign='right';context.fillText(money(row.amountCents),605,y,135);if(row.paid!=null)context.fillText(money(row.paid),758,y,135);if(row.owed!=null)context.fillText(money(row.owed),910,y,135);context.textAlign='left';y+=row.height-(row.heading?46:0);
       }
       if(last){
+        if(rows[rows.length-1]?.dayTotal){
+          context.lineWidth=3;context.strokeStyle='#60748a';
+          context.beginPath();context.moveTo(50,y-20);context.lineTo(910,y-20);context.stroke();
+        }
         y+=12;pair('Total consumido',receipt.totalCents,true,605);context.textAlign='right';context.fillText(money(receipt.paidCents),758,y);if(receipt.owedCents!=null)context.fillText(money(receipt.owedCents),910,y);context.textAlign='left';y+=48;
         pair(receipt.coveredLabel||(receipt.isPayer?'Cubierto por ti':'Ya devuelto'),receipt.paidCents,false,758);y+=48;
         pair('Pendiente',receipt.remainingCents,true);y+=64;

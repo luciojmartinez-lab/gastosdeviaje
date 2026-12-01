@@ -6190,6 +6190,7 @@ input[data-access-code="hidden"] { -webkit-text-security: disc; }
 #receipt-preview-dialog,#group-receipt-dialog{padding:16px;box-sizing:border-box}
 @media(min-width:800px){#receipt-preview-dialog,#group-receipt-dialog{padding:28px 36px;width:min(1050px,90vw)}}
 .group-receipt-table .report-day-total td{font-weight:bold}
+.group-receipt-table tbody tr.report-day-total:last-child td{border-bottom:3px solid #60748a}
 .group-receipt-table tr.report-new-day th{text-align:left;border-top:3px solid #60748a}
 
 #personal-edit-dialog{padding:24px;width:min(540px,92vw);box-sizing:border-box}
