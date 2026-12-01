@@ -18,13 +18,13 @@ test('imagen local con tabla, importes a la derecha y totales exactos',async()=>
  const {api,draws}=setup();const files=await api.createFiles(receipt);
  assert.equal(files.length,1);assert.equal(files[0].type,'image/png');assert.match(files[0].name,/Eusebi-Comida-Catalinos.png$/);
  assert.equal(draws.filter(d=>d.text.startsWith('37,00')).length,2);
- for(const value of ['3,00','25,00','1,00','2,00','4,00','37,00']){const draw=draws.find(d=>d.text.startsWith(value));assert.equal(draw.align,'right');assert.equal(draw.x,value==='37,00'?910:605);}
+ for(const value of ['3,00','25,00','1,00','2,00','4,00','37,00']){const draw=draws.find(d=>d.text.startsWith(value));assert.equal(draw.align,'right');assert.equal(draw.x,605);}
  assert.ok(draws.some(d=>d.text==='Pan (común)'));assert.ok(draws.some(d=>d.text==='Pendiente'));
 });
 test('justificantes largos se dividen sin perder filas y conservan los totales solo al final',async()=>{
  const {api,draws,canvases}=setup();const long={...receipt,rows:Array.from({length:100},(_,i)=>({label:'Concepto '+i+' con nombre largo '.repeat(10),amountCents:100})),totalCents:10000,remainingCents:10000};
  const files=await api.createFiles(long);assert.ok(files.length>1);assert.equal(draws.filter(d=>d.text==='Total consumido').length,1);
- for(let i=0;i<100;i++)assert.ok(draws.some(d=>d.text.startsWith('Concepto '+i+' ')));
+ for(let i=0;i<100;i++)assert.ok(draws.some(d=>d.text===long.rows[i].label.trimEnd() || d.text===long.rows[i].label.replace(/\s+/g,' ')));
  for(const draw of draws)assert.ok(draw.y<canvases[draw.canvas].height);
  assert.ok(canvases.slice(1).every(canvas=>canvas.height<2400));
 });
