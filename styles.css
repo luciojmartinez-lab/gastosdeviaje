@@ -5979,7 +5979,8 @@ footer {
 .group-payment-actions { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .group-receipt-table { min-width: 0; width: 100%; table-layout: fixed; }
 .group-receipt-table th:first-child, .group-receipt-table td:first-child { overflow-wrap: anywhere; }
-.group-receipt-table th:not(:first-child), .group-receipt-table td:not(:first-child) { width: clamp(58px, 16%, 110px); text-align: right; font-variant-numeric: tabular-nums; }
+.group-receipt-table .receipt-money-col {width:clamp(64px, 15%, 90px)}
+.group-receipt-table th:not(:first-child), .group-receipt-table td:not(:first-child) { padding-inline: 4px; text-align: right; font-variant-numeric: tabular-nums; }
 #group-receipt-message { white-space: pre-wrap; }
 .expense-ai-panel { padding: 0; margin: 10px 0; border: 0; }
 .expense-ai-panel > summary { list-style: none; font: 400 13.3333px Arial, sans-serif; white-space: normal; text-align: center; }
