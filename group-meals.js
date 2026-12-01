@@ -171,6 +171,11 @@
         }
       } catch (error) { errors.push(error.message); }
     }
+    for(const [id,delta] of Object.entries(meal.personalCorrections||{})){
+      if(!attendees.includes(id)||!Number.isSafeInteger(delta)){errors.push('Revisa la corrección personal.');continue;}
+      totals[id]+=delta;individual[id]+=delta;totalCents+=delta;
+      if(totals[id]<0)errors.push('La parte de un viajero quedaría negativa.');
+    }
     if (!attendees.length) errors.push('Selecciona los asistentes.');
     if (!(meal.items || []).length) errors.push('Añade los conceptos del ticket.');
     const differenceCents = integer(meal.totalCents) - totalCents;
@@ -284,6 +289,8 @@
       const shared=diners>1 && diners>Number(item.quantity??1);
       rows.push({name:item.name,label:item.name+(item.common?' (común)':shared?' (compartido)':''),amountCents:split(item.amountCents,shares)[participantId]});
     }
+    const delta=meal.personalCorrections?.[participantId]||0;
+    if(delta)rows.push({name:'Corrección personal',label:'Corrección personal',amountCents:delta});
     const payment=mealPayments(group,meal).find(row=>row.id===participantId);
     let adjustment=0;
     for(const payment of group.settlements.filter(p=>p.kind==='assumed'&&!p.voided&&p.mealId===meal.id)){

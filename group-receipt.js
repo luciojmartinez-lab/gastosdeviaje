@@ -13,7 +13,7 @@
   function layout(receipt,context){
     const pages=[];let rows=[],height=0;
     context.font='28px sans-serif';
-    const nameWidth=860-Math.max(170,...receipt.rows.map(row=>context.measureText(money(row.amountCents)).width))-30;
+    const nameWidth=680-Math.max(170,...receipt.rows.map(row=>context.measureText(money(row.amountCents)).width))-30;
     for(const row of receipt.rows){
       const lines=wrap(context,row.label,nameWidth),rowHeight=Math.max(58,lines.length*36+20);
       if(rows.length&&height+rowHeight>1500){pages.push(rows);rows=[];height=0;}
@@ -38,10 +38,10 @@
       context.font='24px sans-serif';context.fillStyle='#526174';context.fillText(receipt.date.split('-').reverse().join('/')+' · '+(index+1)+' / '+pages.length,50,y+3);y+=40;
       payer.forEach(line=>{context.fillText(line,50,y);y+=30;});y=header-40;
       const pair=(label,value,bold=false)=>{context.fillStyle='#172033';context.font=(bold?'bold ':'')+'28px sans-serif';context.textAlign='left';context.fillText(label,50,y);context.textAlign='right';context.fillText(money(value),910,y);context.textAlign='left';};
-      context.font='bold 26px sans-serif';context.fillText('Concepto',50,y);context.textAlign='right';context.fillText('Tu importe',910,y);context.textAlign='left';y+=46;
+      context.font='bold 26px sans-serif';context.fillText('Concepto',50,y);context.textAlign='right';context.fillText('Importe',725,y);context.fillText('Me debe',910,y);context.textAlign='left';y+=46;
       for(const row of rows){
-        context.strokeStyle='#dae2ed';context.beginPath();context.moveTo(50,y-34);context.lineTo(910,y-34);context.stroke();
-        pair(row.lines[0],row.amountCents);context.font='28px sans-serif';row.lines.slice(1).forEach((line,i)=>context.fillText(line,50,y+(i+1)*36));y+=row.height;
+        context.lineWidth=row.newDay?4:1;context.strokeStyle=row.newDay?'#60748a':'#dae2ed';context.beginPath();context.moveTo(50,y-34);context.lineTo(910,y-34);context.stroke();
+        context.textAlign='left';context.fillText(row.lines[0],50,y);context.textAlign='right';context.fillText(money(row.amountCents),725,y);if(row.owed!=null)context.fillText(money(row.owed),910,y);context.textAlign='left';context.font='28px sans-serif';row.lines.slice(1).forEach((line,i)=>context.fillText(line,50,y+(i+1)*36));y+=row.height;
       }
       if(last){
         y+=12;pair('Total consumido',receipt.totalCents,true);y+=48;

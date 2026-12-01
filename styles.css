@@ -6184,3 +6184,11 @@ input[data-access-code="hidden"] { -webkit-text-security: disc; }
 
 #group-balances .owes-me td,#group-balances .owes-me .report-name{color:#aa1723;background:#fff0f1}
 #group-balances .report-name{border:0;background:transparent;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:4px}
+
+#group-receipt-dialog [hidden]{display:none!important}
+#receipt-preview-dialog img{display:block;width:100%;height:auto;margin-bottom:1rem}
+#receipt-preview-dialog,#group-receipt-dialog{padding:16px;box-sizing:border-box}
+@media(min-width:800px){#receipt-preview-dialog,#group-receipt-dialog{padding:28px 36px;width:min(1050px,90vw)}}
+.group-receipt-table tr.report-new-day td{border-top:3px solid #60748a}
+
+#personal-edit-dialog{padding:24px;width:min(540px,92vw);box-sizing:border-box}

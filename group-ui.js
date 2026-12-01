@@ -40,15 +40,21 @@
       receipt.mealName=scope==='trip'?'Viaje · '+trip().nombre:scope==='day'?'Gastos del día':receiptMeal.name;
       receipt.date=scope==='trip'?'':scope==='day'?$('#receipt-day').value:receiptMeal.date;
       receipt.payerName=[...new Set(entries.map(e=>e.part.payerName))].join(', ');
-      receipt.coveredLabel='Devuelto o cubierto';
+      receipt.coveredLabel=entries.every(e=>!e.part.isPayer)?'Devuelto':entries.every(e=>e.part.isPayer)?'Cubierto por ti':'Devuelto y parte propia adelantada';
       for(const field of ['totalCents','paidCents','remainingCents'])receipt[field]=sum(entries.map(e=>e.part),field);
       receipt.rows=entries.flatMap(({meal,part})=>{
         const date=meal.date.split('-').reverse().join('/');
         const label=[date,meal.kind||'Comida',meal.name,meal.place].filter((v,i,arr)=>v&&arr.indexOf(v)===i).join(' · ');
-        return detailed?part.rows.map(row=>({...row,label:label+' · '+row.label})):[{label,amountCents:part.totalCents}];
+        const owed=meal.payerId===receiptGroup.selfId?part.remainingCents:0;
+        return detailed?part.rows.map((row,i)=>({...row,date:meal.date,owed:i===0?owed:null,label:label+' · '+row.label})):[{label,date:meal.date,owed,amountCents:part.totalCents}];
       });
     }
-    $('#group-receipt-content').innerHTML=`<h3>${esc(receipt.participantName)} · ${esc(receipt.mealName)}</h3><p>${esc(receipt.date.split('-').reverse().join('/'))} · Pagó: ${esc(receipt.payerName)}</p><table class="group-receipt-table"><thead><tr><th>Concepto</th><th>Tu importe</th></tr></thead><tbody>${receipt.rows.map(row=>`<tr><td>${esc(row.label)}</td><td>${api().money(row.amountCents)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total consumido</th><td>${api().money(receipt.totalCents)}</td></tr><tr><th scope="row">${receipt.coveredLabel||(receipt.isPayer?'Cubierto por ti':'Ya devuelto')}</th><td>${api().money(receipt.paidCents)}</td></tr><tr><th scope="row">Pendiente</th><td>${api().money(receipt.remainingCents)}</td></tr></tfoot></table><p class="small">Los importes compartidos muestran solo su parte.</p>`;
+    if(scope==='meal'&&detailed)receipt.rows=receipt.rows.map((row,i)=>({...row,date:receiptMeal.date,owed:i===0?(receiptMeal.payerId===receiptGroup.selfId?receipt.remainingCents:0):null}));
+    receipt.owedCents=entries.reduce((n,e)=>n+(e.meal.payerId===receiptGroup.selfId?e.part.remainingCents:0),0);
+    receipt.rows.forEach((row,i)=>row.newDay=i>0&&row.date!==receipt.rows[i-1].date);
+    $('#receipt-collect').disabled=$('#receipt-settle').disabled=!receipt.owedCents;
+    const history=entries.flatMap(({meal})=>receiptGroup.settlements.filter(p=>!p.voided&&p.mealId===meal.id&&p.fromId===id).map(p=>p.date+' · '+meal.name+' · '+(p.kind==='assumed'?'Diferencia asumida':'Devuelto')+' '+api().money(p.amountCents)));
+    $('#group-receipt-content').innerHTML=`<h3>${esc(receipt.participantName)} · ${esc(receipt.mealName)}</h3><p>${esc(receipt.date.split('-').reverse().join('/'))} · Pagó: ${esc(receipt.payerName)}</p><table class="group-receipt-table"><thead><tr><th>Concepto</th><th>Importe</th><th>Me debe</th></tr></thead><tbody>${receipt.rows.map(row=>`<tr class="${row.newDay?'report-new-day':''}"><td>${esc(row.label)}</td><td>${api().money(row.amountCents)}</td><td>${row.owed==null?'':api().money(row.owed)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total consumido</th><td>${api().money(receipt.totalCents)}</td><td>${api().money(receipt.owedCents)}</td></tr><tr><th scope="row">${receipt.coveredLabel||(receipt.isPayer?'Cubierto por ti':'Ya devuelto')}</th><td>${api().money(receipt.paidCents)}</td></tr><tr><th scope="row">Pendiente</th><td>${api().money(receipt.remainingCents)}</td></tr></tfoot></table><p class="small">Los importes compartidos muestran solo su parte. En detalle, «Me debe» figura una vez por gasto.</p>${history.length?`<details><summary>Movimientos de esta persona</summary><ul>${history.map(line=>'<li>'+esc(line)+'</li>').join('')}</ul></details>`:''}`;
     $('#group-receipt-message').textContent='Preparando imagen…';
     try{
       const files=await (host.prepareReceipt||root.TravelGroupReceipt.createFiles)(receipt);
@@ -194,7 +200,7 @@
     const meal=paymentGroup?.meals.find(meal=>meal.id===$('#group-payment-meal').value);
     const receiving=!!paymentGroup?.selfId&&meal?.payerId===paymentGroup.selfId;
     const sending=!!paymentGroup?.selfId&&$('#group-payment-from').value===paymentGroup.selfId;
-    $('#group-payment-account').required=!!(paymentGroup?.integrate&&(receiving||sending));
+    $('#group-payment-account').required=!!(paymentGroup?.integrate&&(receiving||sending)&&!($('#group-final').checked&&readCents($('#group-payment-amount').value)===0));
     $('#group-payment-account-label').textContent=receiving?'Cuenta donde recibes el dinero':sending?'Cuenta desde la que devuelves':'Cuenta real (si yo envío o recibo)';
     $('#group-payment-account-help').textContent=receiving?'Si recibes efectivo, elige tu cuenta Efectivo. Si recibes un Bizum, elige la cuenta bancaria donde llega. Puedes registrar varios cobros de la misma persona, cada uno en una cuenta distinta.':'';
   }
@@ -202,7 +208,7 @@
     const payment=id && group.settlements.find(payment=>payment.id===id&&!payment.voided&&payment.mealId===meal.id);
     if(payment?.kind==='assumed')throw new Error('Anula el ajuste para corregirlo.');
     if(id&&!payment)throw new Error('Esta devolución ya no se puede editar.');
-    paymentGroup=JSON.parse(JSON.stringify(group));paymentId=payment?.id||null;
+    $('#group-payment-from').disabled=false;paymentGroup=JSON.parse(JSON.stringify(group));paymentId=payment?.id||null;
     $('#group-scope').value='meal';
     $('#group-scope').disabled=!!payment||selectedTrip.id===casualId;
     $('#group-final').checked=false;
@@ -790,7 +796,37 @@
     });
     $('#group-balances').onclick=openSummary;
     $('#group-balances').ondblclick=openSummary;
-    $('#receipt-edit-open').onclick=safe(()=>{const id=$('#receipt-edit-choice').value;if(id){$('#group-receipt-dialog').close();return openMeal(id);}});
+    $('#receipt-edit-open').onclick=safe(()=>{
+      const meal=receiptGroup.meals.find(m=>m.id===$('#receipt-edit-choice').value),id=$('#group-receipt-person').value;
+      if(!meal)return;
+      const before=api().personalReceipt(receiptGroup,meal,id).totalCents;
+      $('#personal-edit-title').textContent=name(receiptGroup,id)+' · '+meal.name;
+      $('#personal-before').textContent='Su importe actual: '+api().money(before);
+      $('#personal-amount').value=amount(before);$('#personal-treatment').value='';
+      $('#personal-treatment option[value="self"]').disabled=id===receiptGroup.selfId||!meal.attendees.includes(receiptGroup.selfId);
+      $('#personal-message').textContent='';$('#personal-edit-dialog').showModal();
+    });
+    $('#personal-cancel').onclick=()=>$('#personal-edit-dialog').close();
+    $('#personal-edit-form').onsubmit=safe(async event=>{
+      event.preventDefault();
+      const group=api().normalize(JSON.parse(JSON.stringify(receiptGroup))),id=$('#group-receipt-person').value;
+      const meal=group.meals.find(m=>m.id===$('#receipt-edit-choice').value);
+      const corrected=api().cents($('#personal-amount').value),delta=corrected-api().personalReceipt(group,meal,id).totalCents;
+      if(corrected<0)throw new Error('El importe debe ser positivo o cero.');
+      if(!delta){$('#personal-edit-dialog').close();return;}
+      const treatment=$('#personal-treatment').value;
+      if(!['self','ticket'].includes(treatment))throw new Error('Elige cómo contabilizar la diferencia.');
+      const changes={...meal.personalCorrections};
+      changes[id]=(changes[id]||0)+delta;
+      if(treatment==='self'){
+        if(!meal.attendees.includes(group.selfId)||id===group.selfId)throw new Error('No puedes compensar esta corrección en tu parte.');
+        changes[group.selfId]=(changes[group.selfId]||0)-delta;
+      }else meal.totalCents+=delta;
+      meal.personalCorrections=changes;
+      api().validate(group);await commit(group,receiptGroup.revision);
+      receiptGroup=current();receiptMeal=receiptGroup.meals.find(m=>m.id===receiptMeal.id);
+      $('#personal-edit-dialog').close();await renderReceipt();
+    },'#personal-message');
     $('#receipt-scope').onchange=safe(()=>{$('#receipt-day-label').hidden=$('#receipt-scope').value!=='day';$('#receipt-detail').checked=false;updateReceiptExpenses();return renderReceipt();},'#group-receipt-message');
     $('#receipt-day').onchange=safe(()=>{updateReceiptExpenses();return renderReceipt();},'#group-receipt-message');
     $('#receipt-detail').onchange=safe(renderReceipt,'#group-receipt-message');
@@ -798,7 +834,31 @@
     $('#group-receipt-close').onclick=()=>$('#group-receipt-dialog').close();
     $('#group-receipt-dialog').onclose=()=>{receiptSequence++;receiptFiles=[];};
     $('#group-receipt-share').onclick=safe(async()=>{if(receiptFiles.length)message(await (host.shareReceipt||root.TravelGroupReceipt.share)(receiptFiles),false,'#group-receipt-message');},'#group-receipt-message');
-    $('#group-receipt-download').onclick=safe(()=>{if(receiptFiles.length){(host.downloadReceipt||root.TravelGroupReceipt.download)(receiptFiles);message('Imagen descargada. Puedes adjuntarla en WhatsApp.',false,'#group-receipt-message');}},'#group-receipt-message');
+    let previewUrls=[];
+    $('#group-receipt-download').onclick=safe(()=>{
+      if(!receiptFiles.length)return;
+      previewUrls=receiptFiles.map(file=>URL.createObjectURL(file));
+      $('#preview-pages').innerHTML=previewUrls.map((url,i)=>`<img src="${esc(url)}" alt="Justificante, página ${i+1}">`).join('');
+      $('#preview-status').textContent='';$('#receipt-preview-dialog').showModal();
+    },'#group-receipt-message');
+    $('#preview-close').onclick=()=>$('#receipt-preview-dialog').close();
+    $('#receipt-preview-dialog').onclose=()=>{previewUrls.forEach(url=>URL.revokeObjectURL(url));previewUrls=[];$('#preview-pages').replaceChildren();};
+    $('#preview-send').onclick=safe(async()=>{$('#preview-status').textContent=await (host.shareReceipt||root.TravelGroupReceipt.share)(receiptFiles);},'#preview-status');
+    $('#receipt-settle').onclick=$('#receipt-collect').onclick=safe(event=>{
+      const id=$('#group-receipt-person').value,scope=$('#receipt-scope').value;
+      const meal=receiptMeals().find(m=>m.payerId===receiptGroup.selfId&&api().mealPayments(receiptGroup,m).some(r=>r.id===id&&r.remaining>0));
+      if(!meal)return;
+      $('#group-receipt-dialog').close();openPayment(receiptGroup,meal);
+      $('#group-scope').value=scope;$('#group-scope').onchange();
+      $('#group-payment-from').value=id;$('#group-payment-from').disabled=true;$('#group-scope').disabled=true;paymentAmount();
+      if(event.currentTarget.id==='receipt-settle'){
+        $('#group-final').checked=true;$('#group-payment-amount').value='0.00';paymentAccountState();
+        $('#group-payment-title').textContent='Liquidar deuda de '+name(receiptGroup,id);
+        $('#group-payment-context').textContent='Introduce lo que has recibido ahora. Con 0 € asumes todo lo pendiente.';
+        $('#group-payment-save').textContent='Liquidar deuda';
+      }
+    },'#group-receipt-message');
+    $('#group-payment-amount').oninput=paymentAccountState;$('#group-final').onchange=paymentAccountState;
     $('#group-payment-close').onclick=()=>$('#group-payment-dialog').close();
     $('#group-payment-form').onsubmit=safe(async event=>{
       event.preventDefault();

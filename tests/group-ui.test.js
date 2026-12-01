@@ -187,7 +187,7 @@ test('justificante individual muestra solo esa persona, comparte archivo prepara
   assert.equal(prepared.participantName,'Atleta 1');assert.equal(prepared.totalCents,3001);assert.equal(prepared.paidCents,1000);assert.equal(prepared.remainingCents,2001);
   assert.equal(ui.$('#group-receipt-content tbody').rows.length,1);assert.match(ui.$('#group-receipt-content').textContent,/Plato 1/);assert.doesNotMatch(ui.$('#group-receipt-content').textContent,/Plato 0|Plato 2/);
   assert.equal(shared,0);ui.click('#group-receipt-share');await ui.waitFor(()=>shared===1);
-  ui.click('#group-receipt-download');assert.equal(downloaded,1);assert.equal(JSON.stringify(ui.state),before);
+  ui.w.URL.createObjectURL=()=> 'blob:test';ui.w.URL.revokeObjectURL=()=>{};ui.click('#group-receipt-download');assert.equal(ui.$('#preview-pages img').getAttribute('src'),'blob:test');ui.click('#preview-send');await ui.waitFor(()=>shared===2);ui.click('#preview-close');assert.equal(downloaded,0);assert.equal(JSON.stringify(ui.state),before);
   ui.input('#group-receipt-person','p0');await ui.waitFor(()=>!ui.$('#group-receipt-share').disabled);
   assert.match(ui.$('#group-receipt-content').textContent,/Cubierto por ti/);assert.equal(prepared.remainingCents,0);
   ui.click('#group-receipt-close');ui.click('[data-group-receipt="comida2"]');assert.equal(ui.$('#group-receipt-person').value,'');assert.equal(ui.$('#group-receipt-content').innerHTML,'');assert.equal(ui.$('#group-receipt-share').disabled,true);
@@ -1057,5 +1057,28 @@ test('devoluciones por día y viaje, ajuste final y justificantes resumidos o de
   ui.input('#receipt-scope','trip');assert.equal(body().rows.length,3);assert.doesNotMatch(body().textContent,/Plato 1/);
   ui.input('#receipt-detail',true);assert.match(body().textContent,/Plato 1/);
   assert.match(body().textContent,/Diferencia asumida/);
+ }finally{ui.close();}
+});
+
+test('ficha personal: corregir la parte de una persona y liquidar su viaje desde el resumen',async()=>{
+ const ui=await setup({prepareReceipt:async()=>[]});
+ try{
+  await seedExpenseAdvance(ui);ui.click('[data-summary-person="p1"]');
+  ui.click('#receipt-edit-open');ui.input('#personal-amount','99');ui.input('#personal-treatment','self');
+  ui.$('#personal-edit-form').dispatchEvent(new ui.w.Event('submit',{bubbles:true,cancelable:true}));
+  await ui.waitFor(()=>!ui.$('#personal-edit-dialog').open);
+  const group=ui.state.viajes[0].group,meal=group.meals[0],parts=ui.w.TravelGroup.allocation(meal).totals;
+  assert.equal(meal.totalCents,30000);assert.equal(parts.p1,9900);assert.equal(parts.p2,17000);assert.equal(parts.p0,3100);
+  assert.match(ui.$('#group-receipt-content tbody tr td:last-child').textContent,/99,00/);
+  ui.click('#receipt-collect');assert.equal(ui.$('#group-payment-from').value,'p1');
+  assert.equal(ui.$('#group-scope').value,'trip');assert.equal(ui.$('#group-payment-amount').value,'99.00');
+  ui.click('#group-payment-close');ui.click('[data-summary-person="p1"]');ui.click('#receipt-settle');
+  assert.equal(ui.$('#group-payment-amount').value,'0.00');assert.equal(ui.$('#group-payment-account').required,false);
+  ui.$('#group-payment-form').dispatchEvent(new ui.w.Event('submit',{bubbles:true,cancelable:true}));
+  await ui.waitFor(()=>!ui.$('#group-payment-dialog').open);
+  const updated=ui.state.viajes[0].group;
+  assert.equal(updated.meals[0].totalCents,30000);assert.equal(ui.state.gastos[0].importe,130);
+  assert.equal(updated.settlements.filter(s=>s.kind==='assumed')[0].amountCents,9900);
+  assert.equal(ui.w.TravelGroup.mealPayments(updated,updated.meals[0]).find(r=>r.id==='p1').remaining,0);
  }finally{ui.close();}
 });
