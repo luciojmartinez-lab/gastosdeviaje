@@ -444,7 +444,8 @@
     $('#group-offline-draft-help').hidden=meal.status==='closed';
     meal.items.forEach(item=>{item.mode='weights';});
     restoreAICode();
-    const cities=(host.getState().lugares||[]).filter(place=>place.parentId).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+    const tripCities=new Set(host.tripCityIds?.(trip())||[]);
+    const cities=(host.getState().lugares||[]).filter(place=>place.parentId&&(casualMode||tripCities.has(Number(place.id)))).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
     $('#group-city').innerHTML=options(cities,meal.ciudadId,'Selecciona una ciudad');
     $('#group-place').value=meal.place||'';const kindSelect=$('#group-kind'),kind=meal.kind||'Comida';
     const custom=meal.customKind===true||!Array.from(kindSelect.options).some(option=>option.value===kind)||kind==='Varias';

@@ -62,7 +62,7 @@
           newExpenses.push({ ...previous, id: idFor('gastos', source, oldExpenses), groupTripId: trip.id, groupSource: source,
             ciudadId: meal.ciudadId===undefined?previous?.ciudadId:meal.ciudadId, paisId: meal.paisId===undefined?previous?.paisId:meal.paisId,
             viajeId: trip.id, fecha: meal.date, hora: meal.time || '00:00', cuentaId: clearing.id, moneda: 'EUR', importe: own / 100, importeEur: own / 100,
-            catId: expenseCategory.id, subcatId: null, desc: `${meal.name} · mi parte del gasto de grupo`, extraImages: [], createdAt: previous?.createdAt || now, updatedAt: now });
+            catId: meal.expenseCatId||expenseCategory.id, subcatId: meal.expenseSubcatId||null, desc: `${meal.name} · mi parte del gasto de grupo`, extraImages: [], createdAt: previous?.createdAt || now, updatedAt: now });
           adjust(clearing.id, -own);
         }
         if (meal.payerId === group.selfId) transfer(`advance:${meal.id}`, meal.date, realAccount(meal.accountId).id, clearing.id, meal.totalCents, `${meal.name} · pago completo del gasto`);
