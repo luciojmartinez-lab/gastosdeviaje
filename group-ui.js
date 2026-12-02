@@ -91,7 +91,7 @@
     }
     $('#receipt-collect').disabled=$('#receipt-settle').disabled=!receipt.owedCents;
     const history=entries.flatMap(({meal})=>receiptGroup.settlements.filter(p=>!p.voided&&p.mealId===meal.id&&p.fromId===id).map(p=>p.date+' · '+meal.name+' · '+(p.kind==='assumed'?'Diferencia asumida':'Devuelto')+' '+api().money(p.amountCents)));
-    $('#group-receipt-content').innerHTML=`<h3>${esc(receipt.participantName)} · ${esc(receipt.mealName)}</h3><p>Pagó: ${esc(receipt.payerName)}</p><table class="group-receipt-table"><colgroup><col><col span="3" class="receipt-money-col"></colgroup><thead><tr><th>Concepto</th><th>Importe</th><th>Pagado</th><th>Me debe</th></tr></thead><tbody>${receipt.rows.map(row=>`${row.newDay&&row.dayLabel?`<tr class="report-new-day"><th colspan="4">${esc(row.dayLabel)}</th></tr>`:''}<tr class="${row.dayTotal?'report-day-total':''}"><td>${esc(row.label)}</td><td>${api().money(row.amountCents)}</td><td>${row.paid==null?'':api().money(row.paid)}</td><td>${row.owed==null?'':api().money(row.owed)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total consumido</th><td>${api().money(receipt.totalCents)}</td><td>${api().money(receipt.paidCents)}</td><td>${api().money(receipt.owedCents)}</td></tr><tr><th scope="row" colspan="2">${receipt.coveredLabel||(receipt.isPayer?'Cubierto por ti':'Ya devuelto')}</th><td>${api().money(receipt.paidCents)}</td></tr><tr><th scope="row" colspan="3">Pendiente</th><td>${api().money(receipt.remainingCents)}</td></tr><tr class="receipt-summary-heading"><th colspan="4">Resumen</th></tr>${receipt.summary.map(row=>`<tr><th scope="row">${esc(row.label)}</th><td>${api().money(row.amount)}</td><td colspan="2"></td></tr>`).join('')}</tfoot></table><p class="small">Los importes compartidos muestran solo su parte. En detalle, «Me debe» figura una vez por gasto.</p>${history.length?`<details><summary>Movimientos de esta persona</summary><ul>${history.map(line=>'<li>'+esc(line)+'</li>').join('')}</ul></details>`:''}`;
+    $('#group-receipt-content').innerHTML=`<h3>${esc(receipt.participantName)} · ${esc(receipt.mealName)}</h3><table class="group-receipt-table"><colgroup><col><col span="3" class="receipt-money-col"></colgroup><thead><tr><th>Concepto</th><th>Importe</th><th>Pagado</th><th>Me debe</th></tr></thead><tbody>${receipt.rows.map(row=>`${row.newDay&&row.dayLabel?`<tr class="report-new-day"><th colspan="4">${esc(row.dayLabel)}</th></tr>`:''}<tr class="${row.dayTotal?'report-day-total':''}"><td>${esc(row.label)}</td><td>${api().money(row.amountCents)}</td><td>${row.paid==null?'':api().money(row.paid)}</td><td>${row.owed==null?'':api().money(row.owed)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total consumido</th><td>${api().money(receipt.totalCents)}</td><td>${api().money(receipt.paidCents)}</td><td>${api().money(receipt.owedCents)}</td></tr><tr><th scope="row" colspan="2">${receipt.coveredLabel||(receipt.isPayer?'Cubierto por ti':'Ya devuelto')}</th><td>${api().money(receipt.paidCents)}</td></tr><tr><th scope="row" colspan="3">Pendiente</th><td>${api().money(receipt.remainingCents)}</td></tr><tr class="receipt-summary-heading"><th colspan="4">Resumen</th></tr>${receipt.summary.map(row=>`<tr><th scope="row">${esc(row.label)}</th><td>${api().money(row.amount)}</td><td colspan="2"></td></tr>`).join('')}</tfoot></table><p class="small">Los importes compartidos muestran solo su parte. En detalle, «Me debe» figura una vez por gasto.</p>${history.length?`<details><summary>Movimientos de esta persona</summary><ul>${history.map(line=>'<li>'+esc(line)+'</li>').join('')}</ul></details>`:''}`;
     $('#group-receipt-message').textContent='Preparando imagen…';
     try{
       const files=await (host.prepareReceipt||root.TravelGroupReceipt.createFiles)(receipt);
@@ -470,7 +470,7 @@
     message('El OCR propone conceptos. Comprueba cada línea, el total y la asignación antes de cerrar.',false,'#group-meal-message');renderItems();
     if(!$('#group-meal-dialog').open)$('#group-meal-dialog').showModal();
   }
-  async function openMeal(id,resume=false,agenda=false) {
+  async function openMeal(id,resume=false,agenda=false,afterSave=null) {
     const selectedTrip=trip();if(!selectedTrip)return;
     const group=current();let changed=false;
     if(!casualMode&&!agenda&&!id&&!resume&&!group.participants.some(person=>person.active&&person.id!==group.selfId)){
@@ -494,6 +494,7 @@
     for(const guest of editor.guests||[])if(!group.participants.some(p=>p.id===guest.id))group.participants.push(guest);
     addAgenda(group);
     if(casualMode&&!resume&&!id)editor.meal.name='Cena puntual';
+    editor.afterSave=afterSave;
     mountMeal();stash();
     if(changed)message('El grupo ha cambiado: revisa el borrador antes de aplicarlo.',true,'#group-meal-message');
   }
@@ -532,7 +533,10 @@
       mealProgress(true,closed?'Guardando comida…':'Guardando borrador…');
       stash(true);await cacheTail;
       await commit(next,editor.revision,editor.tripId);
-      await cacheTail;await host.clearDraft(editor.tripId);$('#group-meal-dialog').close();editor=null;message(closed?'Comida cerrada y guardada.':'Borrador guardado.');
+      await cacheTail;await host.clearDraft(editor.tripId);
+      const afterSave=editor.afterSave;
+      $('#group-meal-dialog').close();editor=null;message(closed?'Comida cerrada y guardada.':'Borrador guardado.');
+      afterSave?.();
     }finally{mealSaving=false;mealProgress(false);}
   }
   function readCents(value) {try{return api().cents(value);}catch{return null;}}
@@ -950,7 +954,7 @@
     if(!selectedTrip||!api().normalize(selectedTrip.group).meals.some(meal=>meal.id===mealId))throw new Error('La comida vinculada no está disponible.');
     casualMode=false;await host.selectTrip(selectedTrip.id);host.showGroup?.();
     openMeals.add(String(selectedTrip.id)+'|'+mealId);render();
-    return openMeal(mealId);
+    return openMeal(mealId,false,false,host.showExpenses);
   }
   function openCollection(tripId,mealId){
     const selectedTrip=host.getState().viajes.find(value=>Number(value.id)===Number(tripId));

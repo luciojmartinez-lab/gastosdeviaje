@@ -29,15 +29,14 @@
     for(let index=0;index<pages.length;index++){
       const rows=pages[index],last=index===pages.length-1,canvas=root.document.createElement('canvas');
       measure.font='bold 28px sans-serif';const title=wrap(measure,receipt.participantName+' · '+receipt.mealName,860);
-      measure.font='24px sans-serif';const payer=wrap(measure,'Pagó: '+receipt.payerName,860);
-      const header=105+title.length*34+payer.length*26;
-      canvas.width=960;canvas.height=header+rows.reduce((sum,row)=>sum+row.height,0)+(last?270+(receipt.summary?.length?46+40*receipt.summary.length:0):100);
+      const header=105+title.length*34;
+      canvas.width=960;canvas.height=header+rows.reduce((sum,row)=>sum+row.height,0)+(last?235+(receipt.summary?.length?46+40*receipt.summary.length:0):100);
       const context=canvas.getContext('2d');context.fillStyle='#ffffff';context.fillRect(0,0,canvas.width,canvas.height);
       
       context.fillStyle='#172033';context.font='bold 28px sans-serif';let y=38;
       title.forEach(line=>{context.fillText(line,50,y);y+=34;});
       context.font='24px sans-serif';context.fillStyle='#526174';if(pages.length>1)context.fillText((index+1)+' / '+pages.length,830,38);
-      payer.forEach(line=>{context.fillText(line,50,y);y+=26;});y=header-40;
+      y=header-40;
       const pair=(label,value,bold=false,x=910)=>{context.fillStyle='#172033';context.font=(bold?'bold ':'')+'22px sans-serif';context.textAlign='left';context.fillText(label,50,y);context.textAlign='right';context.fillText(money(value),x,y);context.textAlign='left';};
       context.font='bold 22px sans-serif';context.fillText('Concepto',50,y);context.textAlign='right';context.fillText('Importe',685,y);context.fillText('Pagado',798,y);context.fillText('Me debe',910,y);context.textAlign='left';y+=46;
       for(const row of rows){
@@ -58,8 +57,10 @@
           context.font='bold 22px sans-serif';context.fillText('Resumen',50,y);y+=46;
           for(const row of receipt.summary){pair(row.label,row.amount,false,685);y+=40;}
         }
-      }else y+=25;
-      context.font='22px sans-serif';context.fillStyle='#526174';context.fillText(last?'Justificante de gastos de grupo.':'Continúa en la siguiente imagen.',50,y);
+      }else{
+        y+=25;
+        context.font='22px sans-serif';context.fillStyle='#526174';context.fillText('Continúa en la siguiente imagen.',50,y);
+      }
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
       if(!blob)throw new Error('No se pudo crear la imagen. Vuelve a abrir el justificante.');
       const slug=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').slice(0,55)||'comida';
