@@ -31,7 +31,7 @@
       measure.font='bold 28px sans-serif';const title=wrap(measure,receipt.participantName+' · '+receipt.mealName,860);
       measure.font='24px sans-serif';const payer=wrap(measure,'Pagó: '+receipt.payerName,860);
       const header=105+title.length*34+payer.length*26;
-      canvas.width=960;canvas.height=header+rows.reduce((sum,row)=>sum+row.height,0)+(last?270:100);
+      canvas.width=960;canvas.height=header+rows.reduce((sum,row)=>sum+row.height,0)+(last?270+(receipt.summary?.length?46+40*receipt.summary.length:0):100);
       const context=canvas.getContext('2d');context.fillStyle='#ffffff';context.fillRect(0,0,canvas.width,canvas.height);
       
       context.fillStyle='#172033';context.font='bold 28px sans-serif';let y=38;
@@ -53,6 +53,11 @@
         y+=12;pair('Total consumido',receipt.totalCents,true,685);context.textAlign='right';context.fillText(money(receipt.paidCents),798,y);if(receipt.owedCents!=null)context.fillText(money(receipt.owedCents),910,y);context.textAlign='left';y+=48;
         pair(receipt.coveredLabel||(receipt.isPayer?'Cubierto por ti':'Ya devuelto'),receipt.paidCents,false,798);y+=48;
         pair('Pendiente',receipt.remainingCents,true);y+=64;
+        if(receipt.summary?.length){
+          context.lineWidth=3;context.strokeStyle='#60748a';context.beginPath();context.moveTo(50,y-35);context.lineTo(910,y-35);context.stroke();
+          context.font='bold 22px sans-serif';context.fillText('Resumen',50,y);y+=46;
+          for(const row of receipt.summary){pair(row.label,row.amount,false,685);y+=40;}
+        }
       }else y+=25;
       context.font='22px sans-serif';context.fillStyle='#526174';context.fillText(last?'Justificante de gastos de grupo.':'Continúa en la siguiente imagen.',50,y);
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
