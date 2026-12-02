@@ -426,7 +426,11 @@
     $('#group-offline-draft-help').hidden=meal.status==='closed';
     meal.items.forEach(item=>{item.mode='weights';});
     restoreAICode();
-    $('#group-place').value=meal.place||'';$('#group-kind').value=meal.kind||'Comida';$('#group-meal-name').value=meal.name||'';$('#group-meal-date').value=meal.date||today();$('#group-meal-time').value=meal.time||'';$('#group-ticket-datetime').textContent='';$('#group-meal-total').value=amount(meal.totalCents);
+    $('#group-place').value=meal.place||'';const kindSelect=$('#group-kind'),kind=meal.kind||'Comida';
+    const custom=meal.customKind===true||!Array.from(kindSelect.options).some(option=>option.value===kind)||kind==='Varias';
+    kindSelect.value=custom?'Varias':kind;
+    $('#group-custom-kind-label').hidden=!custom;
+    $('#group-custom-kind').value=custom&&!['Otra actividad','Varias'].includes(kind)?kind:'';$('#group-meal-name').value=meal.name||'';$('#group-meal-date').value=meal.date||today();$('#group-meal-time').value=meal.time||'';$('#group-ticket-datetime').textContent='';$('#group-meal-total').value=amount(meal.totalCents);
     $('#group-meal-payer').innerHTML=options(ordered(group.participants.filter(person=>person.active||meal.attendees.includes(person.id)||person.id===meal.payerId)),meal.payerId,'Quién adelantó el dinero');
     $('#group-meal-account').parentElement.hidden=editor.tripId===casualId;
     $('#group-meal-account').innerHTML=options(accounts(editor.tripId),meal.accountId,'Cuenta real si pagaste tú');
@@ -667,7 +671,13 @@
     $('#group-meal-form').oninput=event=>{
       if(!editor)return;const element=event.target;
       if(element.dataset.groupItemConfirm)return;
-      const fields={'group-place':'place','group-kind':'kind','group-meal-name':'name','group-meal-date':'date','group-meal-time':'time','group-meal-total':'totalCents','group-meal-payer':'payerId','group-meal-account':'accountId','group-meal-text':'ocrText'};
+      const fields={'group-place':'place','group-meal-name':'name','group-meal-date':'date','group-meal-time':'time','group-meal-total':'totalCents','group-meal-payer':'payerId','group-meal-account':'accountId','group-meal-text':'ocrText'};
+      if(element.id==='group-kind'||element.id==='group-custom-kind'){
+        const custom=$('#group-kind').value==='Varias';
+        $('#group-custom-kind-label').hidden=!custom;
+        editor.meal.customKind=custom;
+        editor.meal.kind=custom?($('#group-custom-kind').value.trim()||'Varias'):$('#group-kind').value;
+      }
       if(fields[element.id])editor.meal[fields[element.id]]=element.id==='group-meal-total'?readCents(element.value):element.id==='group-meal-account'?(Number(element.value)||null):element.value;
       const item=editor.meal.items.find(item=>item.id===element.closest('[data-group-item]')?.dataset.groupItem);
       if(item&&element.dataset.itemField){const field=element.dataset.itemField;item[field]=field==='amountCents'?readCents(element.value):field==='quantity'?Number(element.value):field==='common'?element.checked:element.value;if(field==='name'&&!Object.values(item.shares||{}).some(value=>Number(value)>0))item.common=api().sharedByDefault(item.name);if(field==='quantity'||field==='name'||field==='common')item.participantsConfirmed=false;}
