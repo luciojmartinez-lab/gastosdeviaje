@@ -13,20 +13,20 @@ const [html, app, help, sw, version, pkg, ticketOcr, ticketWorker] = await Promi
   readFile(new URL('../ticket-image-worker.js', import.meta.url), 'utf8')
 ]);
 
-test('la versiÃ³n 800v100 estÃ¡ alineada en app, cache y paquete', () => {
-  assert.equal(version.trim(), '800v100');
-  assert.match(pkg, /"version": "800\.100\.0"/);
-  assert.match(html, /styles\.css\?v=800v100/);
-  assert.match(html, /app\.bundle\.js\?v=800v100/);
-  assert.match(html, /map-model\.js\?v=800v100/);
-  assert.match(html, /sw\.js\?v=800v100/);
-  assert.match(app, /const APP_VERSION = '800v100'/);
-  assert.match(app, /image-location\.js\?v=800v100/);
-  assert.match(app, /ticket-ocr\.js\?v=800v100/);
-  assert.match(app, /share-pdf\.js\?v=800v100/);
-  assert.match(ticketOcr, /DOCUMENT_PREPROCESSOR_VERSION = '800v100'/);
-  assert.match(ticketWorker, /ticket-image-processing\.js\?v=800v100/);
-  assert.match(sw, /gastosdeviaje-800v100/);
+test('la versiÃ³n 800v101 estÃ¡ alineada en app, cache y paquete', () => {
+  assert.equal(version.trim(), '800v101');
+  assert.match(pkg, /"version": "800\.101\.0"/);
+  assert.match(html, /styles\.css\?v=800v101/);
+  assert.match(html, /app\.bundle\.js\?v=800v101/);
+  assert.match(html, /map-model\.js\?v=800v101/);
+  assert.match(html, /sw\.js\?v=800v101/);
+  assert.match(app, /const APP_VERSION = '800v101'/);
+  assert.match(app, /image-location\.js\?v=800v101/);
+  assert.match(app, /ticket-ocr\.js\?v=800v101/);
+  assert.match(app, /share-pdf\.js\?v=800v101/);
+  assert.match(ticketOcr, /DOCUMENT_PREPROCESSOR_VERSION = '800v101'/);
+  assert.match(ticketWorker, /ticket-image-processing\.js\?v=800v101/);
+  assert.match(sw, /gastosdeviaje-800v101/);
   assert.doesNotMatch(html + app + sw, /700v136|700v135|700v134|700v133|700v132|700v131|700v128/);
 });
 

@@ -33,7 +33,7 @@
         changes.set(clearing.id, clearing);
       }
       let category = snapshot.categorias.find(c => !c.parentId && /comid|aliment|restaur/i.test(c.nombre));
-      if (!category) {
+      if (!category && closed.some(meal=>!meal.expenseCatId)) {
         category = { id: ++counters.categorias, nombre: 'Comidas', parentId: null };
         operations.push({ store: 'categorias', type: 'put', data: category });
       }
@@ -52,7 +52,7 @@
       for (const meal of closed) {
         const own = api.advanceDetails(group,meal).own;
         let expenseCategory=category;
-        if(meal.kind&&meal.kind!=='Comida'){
+        if(!meal.expenseCatId&&meal.kind&&meal.kind!=='Comida'){
           expenseCategory=[...snapshot.categorias,...operations.filter(op=>op.store==='categorias').map(op=>op.data)].find(c=>!c.parentId&&c.nombre===meal.kind);
           if(!expenseCategory){expenseCategory={id:++counters.categorias,nombre:meal.kind,parentId:null};operations.push({store:'categorias',type:'put',data:expenseCategory});}
         }

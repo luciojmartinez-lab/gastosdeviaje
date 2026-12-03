@@ -1,6 +1,6 @@
 const DB_NAME = 'gastos_viaje_db';
 const DB_VERSION = 10;
-const APP_VERSION = '800v100';
+const APP_VERSION = '800v101';
 const BLOG_TRANSIT_CITY_VALUE = '__transit__';
 const ROUTE_STOP_ROLE_DESTINATION = 'destination';
 const ROUTE_STOP_ROLE_TRANSIT = 'transit';
@@ -2956,7 +2956,7 @@ function parseTimelineFileInWorker(file, trip) {
       }));
   }
   return new Promise((resolve, reject) => {
-    const worker = new Worker('./timeline-import-worker.js?v=800v100');
+    const worker = new Worker('./timeline-import-worker.js?v=800v101');
     worker.addEventListener('message', event => {
       const payload = event.data || {};
       if (payload.type === 'status') {
@@ -3967,7 +3967,7 @@ async function readImageMetadataForFile(file) {
       && typeof file.arrayBuffer === 'function';
     if ((!imageGpsCache.has(file) || !imageDateTimeCache.has(file)) && canContainExif) {
       try {
-        imageLocationModulePromise ||= import('./image-location.js?v=800v100');
+        imageLocationModulePromise ||= import('./image-location.js?v=800v101');
         const locationReader = await imageLocationModulePromise;
         const buffer = await file.arrayBuffer();
         const exifPoint = locationReader.extractImageGpsFromArrayBuffer(buffer);
@@ -4897,7 +4897,7 @@ async function recognizeExpenseTicketSource(prefix, source, options = {}) {
     setTicketOcrStatus(prefix, options.preparingMessage
       || `Preparando lectura en ${languages.map(ticketOcrLanguageName).join(', ')}…`);
     await warmTicketOcrLanguages(languages);
-    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v100');
+    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v101');
     const ocr = await ticketOcrModulePromise;
     const result = await ocr.recognizeTicket(source.source, {
       type: source.type,
@@ -5033,7 +5033,7 @@ async function readLensTicketText(prefix, text, options = {}) {
   if (!sourceText) return null;
   try {
     setTicketOcrStatus(prefix, 'Analizando el texto reconocido por Google Lens…');
-    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v100');
+    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v101');
     const ocr = await ticketOcrModulePromise;
     const fields = ocr.extractTicketFields(sourceText);
     if (fields.merchant) {
@@ -5587,7 +5587,7 @@ async function imageViewerExportBlob(record) {
   const point = storedImageCoordinates(record);
   const blob = record?.blob;
   if (!blob || !point || !/jpe?g/i.test(String(record.type || blob.type || ''))) return blob;
-  imageLocationModulePromise ||= import('./image-location.js?v=800v100');
+  imageLocationModulePromise ||= import('./image-location.js?v=800v101');
   const metadata = await imageLocationModulePromise;
   return metadata.embedGpsInJpegBlob(blob, point.latitude, point.longitude);
 }
@@ -6093,7 +6093,7 @@ function isPdfDocument(type, name, data) {
 let pdfViewerControllerPromise;
 async function openPdfDocument(blob,name,viewOptions = {}) {
   try{
-    const viewer=await (pdfViewerControllerPromise ||= import('./pdf-viewer.js?v=800v100').then(module=>module.createPdfViewer(document)));
+    const viewer=await (pdfViewerControllerPromise ||= import('./pdf-viewer.js?v=800v101').then(module=>module.createPdfViewer(document)));
     return await viewer.open(blob,name,viewOptions);
   }catch(error){pdfViewerControllerPromise=null;alert('No se ha podido abrir el visor PDF: '+(error.message||error));}
 }
@@ -9006,7 +9006,7 @@ function expenseDisplayRows() {
       if(info.own||!info.pending||rows.some(row=>Number(row.groupTripId)===Number(trip.id)&&row.groupSource==='meal:'+meal.id))continue;
       const account=state.cuentas.find(value=>value.groupClearing&&Number(value.viajeId)===Number(trip.id));if(!account)continue;
       const category=state.categorias.find(value=>!value.parentId&&/comid|aliment|restaur/i.test(value.nombre));
-      rows.push({id:'group-only:'+trip.id+':'+meal.id,virtualGroupExpense:true,groupTripId:trip.id,groupSource:'meal:'+meal.id,viajeId:trip.id,cuentaId:account.id,fecha:meal.date,hora:meal.time||'00:00',moneda:'EUR',importe:0,catId:meal.expenseCatId||category?.id,subcatId:meal.expenseSubcatId||null,desc:meal.name+' · adelanto de la comida del grupo'});
+      rows.push({id:'group-only:'+trip.id+':'+meal.id,virtualGroupExpense:true,ciudadId:meal.ciudadId,paisId:meal.paisId,groupTripId:trip.id,groupSource:'meal:'+meal.id,viajeId:trip.id,cuentaId:account.id,fecha:meal.date,hora:meal.time||'00:00',moneda:'EUR',importe:0,catId:meal.expenseCatId||category?.id,subcatId:meal.expenseSubcatId||null,desc:meal.name+' · adelanto de la comida del grupo'});
     }
   }
   return rows;
@@ -9176,7 +9176,7 @@ function renderGastosTabla() {
       const attachmentIndicator = attachmentCount
         ? `<button type="button" class="expense-attachment-indicator" data-expense-files="${g.id}" title="${attachmentCount} archivo(s) adjunto(s)" aria-label="Ver ${attachmentCount} archivo(s) adjunto(s)">📎 ${attachmentCount}</button>`
         : '';
-      tr.innerHTML = `<td data-label="Hora">${escapeHtml(expenseTimeValue(g) || '-')}</td><td data-label="Ciudad">${escapeHtml(gastoCiudadLabel(g))}</td><td data-label="Categoría">${escapeHtml(cat ? cat.nombre : '?')}</td><td data-label="Subcat.">${escapeHtml(sub ? sub.nombre : '-')}</td><td data-label="Cuenta">${escapeHtml(cta ? cta.nombre : '?')}</td><td data-label="Moneda">${escapeHtml(g.moneda)}</td><td data-label="Importe"><span class="expense-own-amount">${fmtCurrency(g.importe, g.moneda)}</span>${expensePendingMarkup(pendingCents)}</td><td data-label="EUR">${g.moneda === 'EUR' ? '' : fmtCurrency(eur, 'EUR')}</td><td class="expense-description-cell" data-label="Descripción"><span>${escapeHtml(g.desc || '')}</span>${attachmentIndicator}</td><td class="action-col" data-label="Acciones"><select class="expense-action-select" data-gasto-action="${escapeHtml(g.id)}" aria-label="Acciones del gasto"><option value="">Acciones</option>${g.virtualGroupExpense?'':filesOption+blogOption}${g.groupTripId!=null?'<option value="classify">Categoría y subcategoría</option>':''}<option value="edit">${g.groupTripId!=null?'Ver comida':'Editar'}</option>${g.virtualGroupExpense?'':'<option value="dup">Duplicar</option>'}<option value="del">Eliminar</option></select></td>`;
+      tr.innerHTML = `<td data-label="Hora">${escapeHtml(expenseTimeValue(g) || '-')}</td><td data-label="Ciudad">${escapeHtml(gastoCiudadLabel(g))}</td><td data-label="Categoría">${escapeHtml(cat ? cat.nombre : '?')}</td><td data-label="Subcat.">${escapeHtml(sub ? sub.nombre : '-')}</td><td data-label="Cuenta">${escapeHtml(cta ? cta.nombre : '?')}</td><td data-label="Moneda">${escapeHtml(g.moneda)}</td><td data-label="Importe"><span class="expense-own-amount">${fmtCurrency(g.importe, g.moneda)}</span>${expensePendingMarkup(pendingCents)}</td><td data-label="EUR">${g.moneda === 'EUR' ? '' : fmtCurrency(eur, 'EUR')}</td><td class="expense-description-cell" data-label="Descripción"><span>${escapeHtml(g.desc || '')}</span>${attachmentIndicator}</td><td class="action-col" data-label="Acciones"><select class="expense-action-select" data-gasto-action="${escapeHtml(g.id)}" aria-label="Acciones del gasto"><option value="">Acciones</option>${g.virtualGroupExpense?'':filesOption+blogOption}<option value="edit">${g.groupTripId!=null?'Ver comida':'Editar'}</option>${g.virtualGroupExpense?'':'<option value="dup">Duplicar</option>'}<option value="del">Eliminar</option></select></td>`;
       tbody.appendChild(tr);
     });
     const subtotal = document.createElement('tr');
@@ -10787,7 +10787,7 @@ async function routeItineraryPdf(name, stages, note = '', options = {}) {
     }
   }
   canvas.width = 1; canvas.height = 1;
-  const pdf = await (routeItineraryPdfPromise ||= import('./share-pdf.js?v=800v100'));
+  const pdf = await (routeItineraryPdfPromise ||= import('./share-pdf.js?v=800v101'));
   return pdf.buildImagePdfBlob(pages, {margin: 24});
 }
 
@@ -15635,7 +15635,7 @@ async function blogShareCanvasPdfBlob(canvas) {
     sourceY += sourceHeight;
   }
 
-  blogSharePdfModulePromise ||= import('./share-pdf.js?v=800v100');
+  blogSharePdfModulePromise ||= import('./share-pdf.js?v=800v101');
   const pdfBuilder = await blogSharePdfModulePromise;
   return pdfBuilder.buildImagePdfBlob(pageImages, { pageWidth, pageHeight, margin });
 }
@@ -16624,7 +16624,7 @@ function readBlobAsDataUrl(blob) {
 }
 
 function loadImageFile(file, options = {}) {
-  if(options.maxDimension)return import('./image-decode.js?v=800v100').then(module=>module.decodeImageFile(file,{maxDimension:options.maxDimension,loadFallback:()=>loadImageFile(file)}));
+  if(options.maxDimension)return import('./image-decode.js?v=800v101').then(module=>module.decodeImageFile(file,{maxDimension:options.maxDimension,loadFallback:()=>loadImageFile(file)}));
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const image = new Image();
@@ -19561,28 +19561,6 @@ function openDeleteGroupMealDialog(gasto) {
 async function handleGastoAction(id, action) {
   const gasto = expenseDisplayRows().find(item => String(item.id) === String(id));
   if (!gasto) return;
-  if(action==='classify'&&gasto.groupTripId!=null){
-    const trip=state.viajes.find(v=>Number(v.id)===Number(gasto.groupTripId));
-    const group=TravelGroup.normalize(trip?.group);
-    const meal=group.meals.find(m=>'meal:'+m.id===gasto.groupSource);
-    if(!meal)throw new Error('El gasto de grupo ya no está disponible.');
-    const choices=items=>items.slice().sort(byName).map(c=>({value:c.id,label:c.nombre}));
-    openFormDialog({title:'Categoría y subcategoría del gasto',fields:[
-      {name:'catId',label:'Categoría',type:'select',value:gasto.catId,options:choices(state.categorias.filter(c=>!c.parentId))},
-      {name:'subcatId',label:'Subcategoría',type:'select',value:gasto.subcatId,placeholder:'Sin subcategoría',options:choices(state.categorias.filter(c=>Number(c.parentId)===Number(gasto.catId)))}
-    ],onSubmit:async values=>{
-      const catId=Number(values.catId),subcatId=Number(values.subcatId)||null;
-      if(!state.categorias.some(c=>c.id===catId&&!c.parentId)||subcatId&&!state.categorias.some(c=>c.id===subcatId&&Number(c.parentId)===catId))throw new Error('Revisa la categoría y la subcategoría.');
-      meal.expenseCatId=catId;meal.expenseSubcatId=subcatId;
-      await TravelGroupStore.save(await openDB(),trip.id,group.revision,group);
-      noteLocalDataChanged('viajes');await loadAll();
-    }});
-    $('#form-field-catId').onchange=event=>{
-      const children=choices(state.categorias.filter(c=>Number(c.parentId)===Number(event.target.value)));
-      $('#form-field-subcatId').replaceChildren(new Option('Sin subcategoría',''),...children.map(c=>new Option(c.label,c.value)));
-    };
-    return;
-  }
   if(gasto.virtualGroupExpense&&!['edit','del'].includes(action))return;
   if (action === 'files') {
     openExpenseFilesDialog(gasto.id);
@@ -19721,7 +19699,7 @@ function bindExpenseAIEvents() {
     localBusy:prefix=>!!$(`#${prefix}-ticket-read`)?.dataset.busy,
     sync:syncTicketOcrAvailability,
     hasTranslation:prefix=>!!pendingExpenseTicketTranslations[prefix]?.data,
-    status:async code=>(await import('./receipt-ai.js?v=800v100')).getReceiptAIStatus(fetch,code),
+    status:async code=>(await import('./receipt-ai.js?v=800v101')).getReceiptAIStatus(fetch,code),
     prepare:async prefix=>{
       await pendingExpenseTicketLocationChecks[prefix];
       const source=ticketOcrSource(prefix);if(!source)throw new Error('Selecciona una imagen o un PDF del ticket.');
@@ -19735,7 +19713,7 @@ function bindExpenseAIEvents() {
       if(!(blob instanceof Blob)||!/^image\//.test(blob.type))throw new Error('Selecciona una imagen o un PDF del ticket.');
       return compressGroupTicketPhoto(new File([blob],source.name||'ticket.jpg',{type:blob.type}));
     },
-    read:async(photo,code,progress)=>(await import('./receipt-ai.js?v=800v100')).readReceiptWithAI({ticketData:photo.data},{accessCode:code,consent:true,mode:'expense',categories:expenseAICategoryOptions()},progress),
+    read:async(photo,code,progress)=>(await import('./receipt-ai.js?v=800v101')).readReceiptWithAI({ticketData:photo.data},{accessCode:code,consent:true,mode:'expense',categories:expenseAICategoryOptions()},progress),
     apply:applyExpenseAIProposal
   });
 }
@@ -19793,12 +19771,12 @@ function bindGroupEvents() {
       return photos;
     },
     recognize: async (meal, progress) => {
-      ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v100');
+      ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v101');
       const ocr = await ticketOcrModulePromise;
       return recognizeGroupTicket(meal,progress,ocr.recognizeTicket);
     },
-    aiStatus: async () => (await import('./receipt-ai.js?v=800v100')).getReceiptAIStatus(fetch,ReceiptAccess.get()),
-    recognizeAI: async (meal, options, progress) => (await import('./receipt-ai.js?v=800v100')).readReceiptWithAI(meal, options, progress),
+    aiStatus: async () => (await import('./receipt-ai.js?v=800v101')).getReceiptAIStatus(fetch,ReceiptAccess.get()),
+    recognizeAI: async (meal, options, progress) => (await import('./receipt-ai.js?v=800v101')).readReceiptWithAI(meal, options, progress),
     share: async text => {
       if (navigator.share) { try { await navigator.share({ title: 'Reparto de comida', text }); return; } catch (error) { if (error.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(text); }
@@ -21766,7 +21744,7 @@ async function saveBlogCameraOriginal() {
   const point = storedImageCoordinates(activeBlogImage);
   let exportBlob = file;
   if (point && /jpe?g/i.test(String(file.type || file.name || ''))) {
-    imageLocationModulePromise ||= import('./image-location.js?v=800v100');
+    imageLocationModulePromise ||= import('./image-location.js?v=800v101');
     const metadata = await imageLocationModulePromise;
     exportBlob = await metadata.embedGpsInJpegBlob(file, point.latitude, point.longitude);
   }

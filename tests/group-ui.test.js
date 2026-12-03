@@ -18,7 +18,7 @@ async function setup(options={}){
  const state={selectedViajeIds:[1]},drafts=new Map();
  async function load(){await w.TravelGroupTravelers.ensure(db);await new Promise((resolve,reject)=>{const tx=db.transaction(stores);tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);stores.forEach(name=>{const req=tx.objectStore(name).getAll();req.onsuccess=()=>state[name]=req.result;});});const catalog=state.appSettings.find(row=>row.key===w.TravelGroupTravelers.KEY);state.travelerCatalog=catalog.items;state.travelerCatalogRevision=catalog.revision;}
  await load();let ocrCalls=0;
- w.TravelGroupUI.mount({showExpenses:options.showExpenses,saveCasual:async(revision,group)=>{w.TravelGroup.validate(group);assert.equal(revision,state.casualMeals?.revision||0);state.casualMeals={...group,revision:revision+1};},prepareReceipt:options.prepareReceipt,shareReceipt:options.shareReceipt,downloadReceipt:options.downloadReceipt,aiStatus:options.aiStatus||(async()=>({enabled:true,message:'Comprobación gratuita por foto'})),recognizeAI:options.recognizeAI,expenseScope:options.expenseScope,showTravelers:()=>{w.document.querySelector('#view-config').style.display='';w.document.querySelector('#travelers-panel').open=true;},saveTravelers:async(revision,action)=>{await options.beforeTravelersSave?.();const result=await w.TravelGroupTravelers.save(db,revision,action);if(action.type==='select'){state.viajes=state.viajes.map(trip=>trip.id===result.trip.id?result.trip:trip);state.travelerCatalog=result.items;state.travelerCatalogRevision=result.revision;}else{await load();w.TravelGroupUI.render();}},getState:()=>state,selectTrip:id=>{state.selectedViajeIds=[Number(id)];w.TravelGroupUI.render();},save:async(id,revision,group)=>{await options.beforeSave?.();const saved=await w.TravelGroupStore.save(db,id,revision,group);await load();w.TravelGroupUI.render();return saved;},cacheDraft:async value=>{await options.cacheDraft?.();drafts.set(value.tripId,JSON.parse(JSON.stringify(value)));},readDraft:async id=>drafts.get(id),clearDraft:async id=>drafts.delete(id),refresh:load,readTicket:options.readTicket ? input=>options.readTicket(w,input) : async()=>({name:'ticket.jpg',type:'image/jpeg',data:'data:image/jpeg;base64,dGVzdA=='}),recognize:options.recognize || (async meal=>{ocrCalls++;assert.equal(meal.ticketName,'ticket.jpg');return{text:'12 Menús 24,00 288,00\nPan y agua 12,00\nTOTAL 300,00',fields:{total:300,merchant:'Restaurante prueba'}};}),share:async text=>assert.match(text,/Pendiente|pendiente/)});
+ w.TravelGroupUI.mount({tripCityIds:t=>t.ciudadIds||[],showExpenses:options.showExpenses,saveCasual:async(revision,group)=>{w.TravelGroup.validate(group);assert.equal(revision,state.casualMeals?.revision||0);state.casualMeals={...group,revision:revision+1};},prepareReceipt:options.prepareReceipt,shareReceipt:options.shareReceipt,downloadReceipt:options.downloadReceipt,aiStatus:options.aiStatus||(async()=>({enabled:true,message:'Comprobación gratuita por foto'})),recognizeAI:options.recognizeAI,expenseScope:options.expenseScope,showTravelers:()=>{w.document.querySelector('#view-config').style.display='';w.document.querySelector('#travelers-panel').open=true;},saveTravelers:async(revision,action)=>{await options.beforeTravelersSave?.();const result=await w.TravelGroupTravelers.save(db,revision,action);if(action.type==='select'){state.viajes=state.viajes.map(trip=>trip.id===result.trip.id?result.trip:trip);state.travelerCatalog=result.items;state.travelerCatalogRevision=result.revision;}else{await load();w.TravelGroupUI.render();}},getState:()=>state,selectTrip:id=>{state.selectedViajeIds=[Number(id)];w.TravelGroupUI.render();},save:async(id,revision,group)=>{await options.beforeSave?.();const saved=await w.TravelGroupStore.save(db,id,revision,group);await load();w.TravelGroupUI.render();return saved;},cacheDraft:async value=>{await options.cacheDraft?.();drafts.set(value.tripId,JSON.parse(JSON.stringify(value)));},readDraft:async id=>drafts.get(id),clearDraft:async id=>drafts.delete(id),refresh:load,readTicket:options.readTicket ? input=>options.readTicket(w,input) : async()=>({name:'ticket.jpg',type:'image/jpeg',data:'data:image/jpeg;base64,dGVzdA=='}),recognize:options.recognize || (async meal=>{ocrCalls++;assert.equal(meal.ticketName,'ticket.jpg');return{text:'12 Menús 24,00 288,00\nPan y agua 12,00\nTOTAL 300,00',fields:{total:300,merchant:'Restaurante prueba'}};}),share:async text=>assert.match(text,/Pendiente|pendiente/)});
  const $=selector=>w.document.querySelector(selector);
  const input=(selector,value)=>{const element=$(selector);if(element.type==='checkbox')element.checked=value;else element.value=value;element.dispatchEvent(new w.Event('input',{bubbles:true}));element.dispatchEvent(new w.Event('change',{bubbles:true}));};
  const click=selector=>$(selector).click();
@@ -1086,5 +1086,36 @@ test('ficha personal: corregir la parte de una persona y liquidar su viaje desde
   assert.equal(updated.meals[0].totalCents,30000);assert.equal(ui.state.gastos[0].importe,130);
   assert.equal(updated.settlements.filter(s=>s.kind==='assumed')[0].amountCents,9900);
   assert.equal(ui.w.TravelGroup.mealPayments(updated,updated.meals[0]).find(r=>r.id==='p1').remaining,0);
+ }finally{ui.close();}
+});
+
+test('un viaje lleva categoría, subcategoría y ciudad del editor al gasto personal',async()=>{
+ const ui=await setup();
+ try{
+  await seedExpenseAdvance(ui);
+  await new Promise((resolve,reject)=>{
+    const tx=ui.db.transaction('categorias','readwrite');
+    for(const row of [{id:2,nombre:'Restaurante',parentId:1},{id:3,nombre:'Transporte',parentId:null},{id:4,nombre:'Taxi',parentId:3}])tx.objectStore('categorias').put(row);
+    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+  });
+  await ui.load();
+  ui.state.viajes[0].ciudadIds=[12];
+  ui.state.lugares=[{id:12,parentId:5,nombre:'Santa Cruz'}];
+  await ui.w.TravelGroupUI.openMealForTrip(1,'adelanto');
+  ui.input('#group-category','1');
+  ui.input('#group-subcategory','2');
+  ui.input('#group-category','3');
+  assert.deepEqual(Array.from(ui.$('#group-subcategory').options,o=>o.value),['','4']);
+  assert.equal(ui.$('#group-subcategory').value,'');
+  ui.input('#group-subcategory','4');
+  ui.input('#group-trip-concept','Traslado al hotel');
+  ui.input('#group-city','12');
+  ui.input('#group-meal-reviewed',true);
+  ui.click('#group-close-meal');
+  await ui.waitFor(()=>!ui.$('#group-meal-dialog').open);
+  const own=ui.state.gastos.find(g=>g.groupSource==='meal:adelanto');
+  assert.deepEqual([own.catId,own.subcatId,own.ciudadId,own.paisId],[3,4,12,5]);
+  assert.equal(ui.state.viajes[0].group.meals[0].kind,'Traslado al hotel');
+  assert.ok(!ui.state.categorias.some(c=>c.nombre==='Traslado al hotel'));
  }finally{ui.close();}
 });

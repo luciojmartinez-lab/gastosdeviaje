@@ -37,7 +37,8 @@
     const totals=new Map();
     for(const {meal,part} of entries){
       const kind=meal.kind||'Comida';
-      const text=(['Varias','Otra actividad'].includes(kind)?meal.name:kind)||'';
+      const category=(host.getState().categorias||[]).find(c=>c.id===meal.expenseCatId);
+      const text=category?.nombre||(['Varias','Otra actividad'].includes(kind)?meal.name:kind)||'';
       const normalized=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
       const label=categories.find(([,pattern])=>pattern.test(normalized))?.[0]||'Otros gastos';
       totals.set(label,(totals.get(label)||0)+part.totalCents);
@@ -438,6 +439,11 @@
       group.participants.push({...person,catalogId:person.id,active:false,mealGuest:true});
     }
   }
+  function tripSubcategories(meal){
+    const children=(host.getState().categorias||[]).filter(c=>c.parentId && Number(c.parentId)===Number(meal.expenseCatId)).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+    $('#group-subcategory').innerHTML=options(children,meal.expenseSubcatId,'Sin subcategoría');
+    $('#group-subcategory').disabled=!children.length;
+  }
   function mountMeal() {
     const meal=editor.meal,group=editor.group;
     openConcepts.clear();
@@ -450,8 +456,20 @@
     $('#group-place').value=meal.place||'';const kindSelect=$('#group-kind'),kind=meal.kind||'Comida';
     const custom=meal.customKind===true||!Array.from(kindSelect.options).some(option=>option.value===kind)||kind==='Varias';
     kindSelect.value=custom?'Varias':kind;
-    $('#group-custom-kind-label').hidden=!custom;
+    $('#group-custom-kind-label').hidden=!casualMode||!custom;
     $('#group-custom-kind').value=custom&&!['Otra actividad','Varias'].includes(kind)?kind:'';$('#group-meal-name').value=meal.name||'';$('#group-meal-date').value=meal.date||today();$('#group-meal-time').value=meal.time||'';$('#group-ticket-datetime').textContent='';$('#group-meal-total').value=amount(meal.totalCents);
+    $('#group-trip-classification').hidden=casualMode;
+    $('#group-casual-kind-label').hidden=!casualMode;
+    if(!casualMode){
+      const state=host.getState();
+      const roots=(state.categorias||[]).filter(c=>!c.parentId).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+      const linked=state.gastos?.find(g=>Number(g.groupTripId)===Number(editor.tripId)&&g.groupSource==='meal:'+meal.id);
+      meal.expenseCatId=meal.expenseCatId||linked?.catId||roots.find(c=>sameName(c.nombre,kind))?.id||(/^(Comida|Cena|Desayuno|Bar)$/i.test(kind)?roots.find(c=>/comid|aliment|restaur/i.test(c.nombre))?.id:null);
+      if(meal.expenseSubcatId===undefined)meal.expenseSubcatId=linked?.subcatId||null;
+      $('#group-category').innerHTML=options(roots,meal.expenseCatId,'Selecciona una categoría');
+      tripSubcategories(meal);
+      $('#group-trip-concept').value=meal.kind||'Comida';
+    }
     $('#group-meal-payer').innerHTML=options(ordered(group.participants.filter(person=>person.active||meal.attendees.includes(person.id)||person.id===meal.payerId)),meal.payerId,'Quién adelantó el dinero');
     $('#group-meal-account').parentElement.hidden=editor.tripId===casualId;
     $('#group-meal-account').innerHTML=options(accounts(editor.tripId),meal.accountId,'Cuenta real si pagaste tú');
@@ -524,6 +542,7 @@
   async function saveMeal(closed) {
     if(!editor||reading||mealSaving||saving||discarding)return;
     if(closed&&!$('#group-meal-reviewed').checked)throw new Error('Confirma que has revisado el ticket y el reparto.');
+    if(closed&&!casualMode&&!editor.meal.expenseCatId)throw new Error('Selecciona la categoría del gasto.');
     const next=api().normalize(editor.group),meal=JSON.parse(JSON.stringify(editor.meal));meal.status=closed?'closed':'draft';
     const index=next.meals.findIndex(value=>value.id===meal.id);if(index<0)next.meals.push(meal);else next.meals[index]=meal;
     next.participants=next.participants.filter(p=>!p.mealGuest||api().participantInUse(next,p.id));
@@ -703,6 +722,13 @@
         editor.meal.customKind=custom;
         editor.meal.kind=custom?($('#group-custom-kind').value.trim()||'Varias'):$('#group-kind').value;
       }
+      if(element.id==='group-category'){
+        editor.meal.expenseCatId=Number(element.value)||null;
+        editor.meal.expenseSubcatId=null;
+        tripSubcategories(editor.meal);
+      }
+      if(element.id==='group-subcategory')editor.meal.expenseSubcatId=Number(element.value)||null;
+      if(element.id==='group-trip-concept')editor.meal.kind=element.value;
       if(element.id==='group-city'){
         const city=(host.getState().lugares||[]).find(place=>String(place.id)===element.value);
         editor.meal.ciudadId=city?.id||null;

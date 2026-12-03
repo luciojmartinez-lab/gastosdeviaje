@@ -40,7 +40,7 @@ test('los filtros solo suman los pendientes de los gastos visibles y al saldar d
 test('un adelanto sin consumo propio se muestra como fila informativa cero sin crear un gasto',async()=>{
  const ui=setup();try{
   ui.meal.attendees=['a','b'];ui.meal.items[0].shares={a:1};ui.w.state.gastos=ui.w.state.gastos.filter(g=>g.id!==2);const before=JSON.stringify(ui.w.state);
-  ui.w.renderGastosTabla();const row=ui.$('.expense-row[data-gasto-id^="group-only:"]');assert.ok(row);assert.match(ui.text(row.querySelector('.expense-pending')),/^180,00 €/);assert.deepEqual(Array.from(row.querySelectorAll('select option'), option => option.value), ['', 'classify', 'edit', 'del']);assert.ok(row.querySelector('option[value="del"]'));assert.equal(JSON.stringify(ui.w.state),before);
+  ui.w.renderGastosTabla();const row=ui.$('.expense-row[data-gasto-id^="group-only:"]');assert.ok(row);assert.match(ui.text(row.querySelector('.expense-pending')),/^180,00 €/);assert.deepEqual(Array.from(row.querySelectorAll('select option'), option => option.value), ['', 'edit', 'del']);assert.ok(row.querySelector('option[value="del"]'));assert.equal(JSON.stringify(ui.w.state),before);
   let target;ui.w.TravelGroupUI={openMealForTrip:(trip,id)=>{target=[trip,id];}};ui.w.eval(sourceOf('openEditGasto'));ui.w.eval(sourceOf('handleGastoAction'));await ui.w.handleGastoAction(ui.w.expenseDisplayRows().find(g=>g.virtualGroupExpense).id,'edit');assert.deepEqual(target,[1,'m1']);
  }finally{ui.close();}
 });
