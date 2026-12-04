@@ -716,7 +716,7 @@
       if(!editor)return;const element=event.target;
       if(element.dataset.groupItemConfirm)return;
       const fields={'group-place':'place','group-meal-name':'name','group-meal-date':'date','group-meal-time':'time','group-meal-total':'totalCents','group-meal-payer':'payerId','group-meal-account':'accountId','group-meal-text':'ocrText'};
-      if(element.id==='group-kind'||element.id==='group-custom-kind'){
+      if(casualMode&&(element.id==='group-kind'||element.id==='group-custom-kind')){
         const custom=$('#group-kind').value==='Varias';
         $('#group-custom-kind-label').hidden=!custom;
         editor.meal.customKind=custom;

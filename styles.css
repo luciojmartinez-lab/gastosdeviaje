@@ -6196,3 +6196,5 @@ input[data-access-code="hidden"] { -webkit-text-security: disc; }
 .group-receipt-table tr.report-new-day th{text-align:left;border-top:3px solid #60748a}
 
 #personal-edit-dialog{padding:24px;width:min(540px,92vw);box-sizing:border-box}
+
+#group-meal-form [hidden] { display: none !important; }
