@@ -57,8 +57,14 @@
     const scope=$('#receipt-scope').value, detailed=$('#receipt-detail').checked;
     const entries=receiptMeals().filter(m=>m.attendees.includes(id)).map(meal=>({meal,part:api().personalReceipt(receiptGroup,meal,id)}));
     const receipt={...entries[0].part,summary:consumptionSummary(entries)};
+    if(scope==='meal'){
+      const subcategory=(host.getState().categorias||[]).find(c=>c.parentId && c.id===receiptMeal.expenseSubcatId);
+      const activity=subcategory?.nombre || receiptMeal.kind?.trim() || 'Comida';
+      const title=receiptMeal.name.trim();
+      receipt.mealName=sameName(activity,title)?title:activity+' - '+title;
+    }
     if(scope!=='meal'||!detailed){
-      receipt.mealName=scope==='trip'?'Viaje · '+trip().nombre:scope==='day'?'Gastos del día':receiptMeal.name;
+      receipt.mealName=scope==='trip'?'Viaje · '+trip().nombre:scope==='day'?'Gastos del día':receipt.mealName;
       receipt.date=scope==='trip'?'':scope==='day'?$('#receipt-day').value:receiptMeal.date;
       receipt.payerName=[...new Set(entries.map(e=>e.part.payerName))].join(', ');
       receipt.coveredLabel=entries.every(e=>!e.part.isPayer)?'Devuelto':entries.every(e=>e.part.isPayer)?'Cubierto por ti':'Devuelto y parte propia adelantada';

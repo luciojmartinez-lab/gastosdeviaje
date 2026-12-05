@@ -1,4 +1,4 @@
-importScripts('./timeline-import.js?v=800v106');
+importScripts('./timeline-import.js?v=800v107');
 
 self.addEventListener('message', async event => {
   const payload = event.data || {};
