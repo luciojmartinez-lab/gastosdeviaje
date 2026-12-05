@@ -1059,6 +1059,7 @@ test('devoluciones por día y viaje, ajuste final y justificantes resumidos o de
   assert.equal(ui.$('[data-summary-person="p2"]').closest('tr').classList.contains('owes-me'),true);
   assert.equal(ui.$('[data-summary-person="p1"]').closest('tr').classList.contains('owes-me'),false);
   const body=()=>ui.$('#group-receipt-content tbody');
+  assert.ok(ui.$('.receipt-summary-heading'));
   assert.match(body().querySelector('.report-new-day').textContent,/23.10.2026 .* Viernes/);assert.equal(body().querySelectorAll('tr:not(.report-new-day):not(.report-day-total)').length,2);assert.match(body().textContent,/Taxi · Traslado/);assert.doesNotMatch(body().textContent,/La Orotava/);assert.equal(body().querySelectorAll('.report-day-total').length,1);
   ui.input('#receipt-scope','trip');assert.equal(body().querySelectorAll('tr:not(.report-new-day):not(.report-day-total)').length,3);assert.equal(body().querySelectorAll('.report-day-total').length,2);assert.doesNotMatch(body().textContent,/Plato 1/);
   ui.input('#receipt-detail',true);assert.match(body().textContent,/Plato 1/);
