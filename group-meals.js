@@ -290,7 +290,7 @@
       if(!(Number(shares[participantId])>0))continue;
       const diners=Object.values(shares).filter(weight=>Number(weight)>0).length;
       const shared=diners>1 && diners>Number(item.quantity??1);
-      rows.push({name:item.name,label:item.name+(item.common?' (común)':shared?' (compartido)':''),amountCents:split(item.amountCents,shares)[participantId]});
+      rows.push({name:item.name,label:item.name+(item.common?' (común)':shared?' (compartido '+diners+')':''),amountCents:split(item.amountCents,shares)[participantId]});
     }
     const delta=meal.personalCorrections?.[participantId]||0;
     if(delta)rows.push({name:'Corrección personal',label:'Corrección personal',amountCents:delta});

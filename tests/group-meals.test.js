@@ -53,7 +53,7 @@ test('justificante personal desglosa solo su consumo, conserva céntimos y descu
   const group=fixture(),meal=group.meals[0];
   group.settlements=[{id:'s',mealId:'m1',fromId:'b',toId:'a',amountCents:1000,date:'2026-11-28'}, {id:'v',mealId:'m1',fromId:'b',toId:'a',amountCents:500,voided:true,voidReason:'Error'}];
   const before=JSON.stringify(group),receipt=api.personalReceipt(group,meal,'b');
-  assert.deepEqual(plain(receipt.rows),[{name:'Platos',label:'Platos (compartido)',amountCents:1800},{name:'Pan y agua',label:'Pan y agua (común)',amountCents:200}]);
+  assert.deepEqual(plain(receipt.rows),[{name:'Platos',label:'Platos (compartido 3)',amountCents:1800},{name:'Pan y agua',label:'Pan y agua (común)',amountCents:200}]);
   assert.equal(receipt.totalCents,2000);assert.equal(receipt.paidCents,1000);assert.equal(receipt.remainingCents,1000);
   assert.equal(receipt.participantName,'Ana');assert.equal(JSON.stringify(group),before);
   assert.doesNotMatch(JSON.stringify(receipt),/accountId|ticketData|participants|settlements/);
@@ -215,5 +215,5 @@ test('dos batidos individuales y un batido repartido entre dos',()=>{
     assert.equal(row.label,item.name);assert.equal(row.amountCents,750);
   }
   item.quantity=1;item.shares={a:0.5,b:0.5};
-  assert.equal(api.personalReceipt(group,meal,'b').rows[0].label,'Batido Mix Natural (compartido)');
+  assert.equal(api.personalReceipt(group,meal,'b').rows[0].label,'Batido Mix Natural (compartido 2)');
 });
