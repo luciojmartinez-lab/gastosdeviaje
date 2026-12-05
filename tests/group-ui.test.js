@@ -519,15 +519,15 @@ test('IA pide consentimiento, muestra propuesta revisable y no guarda el código
 });
 
 test('Gemini en Grupo aplica fecha/hora impresas, las conserva al reabrir y las usa en el gasto integrado',async()=>{
- const ui=await setup({rememberedCode:'fixture-code',recognizeAI:async()=>({text:'1 Cena 12,00\nTOTAL 12,00',itemText:'1 Cena 12,00\nTOTAL 12,00',itemsStatus:'reconciled',fields:{merchant:'Cena del ticket',total:12,date:'2026-09-05',time:'23:44'}})});
+ const ui=await setup({rememberedCode:'fixture-code',recognizeAI:async()=>({text:'1 Cena 12,00\nTOTAL 12,00',itemText:'1 Cena 12,00\nTOTAL 12,00',itemsStatus:'reconciled',fields:{merchant:'CENA DEL TICKET',total:12,date:'2026-09-05',time:'23:44'}})});
  try{
   ui.click('#group-new-meal');await ui.waitFor(()=>!ui.$('#group-ai-read').disabled);ui.input('#group-meal-file','');await ui.waitFor(()=>ui.$('#group-meal-ticket img'));
   ui.input('#group-ai-consent',true);ui.click('#group-ai-read');await ui.waitFor(()=>!ui.$('#group-ai-read').disabled&&ui.$('#group-meal-items fieldset'));
-  assert.equal(ui.$('#group-meal-date').value,'2026-09-05');assert.equal(ui.$('#group-meal-time').value,'23:44');assert.match(ui.$('#group-ticket-datetime').textContent,/05\/09\/2026/);assert.match(ui.$('#group-ticket-datetime').textContent,/23:44/);
+  assert.equal(ui.$('#group-place'),null);assert.equal(ui.$('#group-meal-name').value,'Cena del ticket');assert.equal(ui.$('#group-meal-date').value,'2026-09-05');assert.equal(ui.$('#group-meal-time').value,'23:44');assert.match(ui.$('#group-ticket-datetime').textContent,/05\/09\/2026/);assert.match(ui.$('#group-ticket-datetime').textContent,/23:44/);
   assert.equal(ui.$('#group-meal-reviewed').checked,false);assert.equal(ui.state.gastos.length,0);
   ui.input('#group-meal-payer','p0');ui.input('#group-meal-account','1');ui.input('[data-item-diner="p0"]',true);ui.input('#group-meal-reviewed',true);ui.click('#group-close-meal');await ui.waitFor(()=>!ui.$('#group-meal-dialog').open);
   assert.equal(ui.state.gastos[0].fecha,'2026-09-05');assert.equal(ui.state.gastos[0].hora,'23:44');assert.equal(ui.state.gastos[0].importe,12);
-  ui.click('[data-group-edit]');await ui.waitFor(()=>ui.$('#group-meal-dialog').open);assert.equal(ui.$('#group-meal-date').value,'2026-09-05');assert.equal(ui.$('#group-meal-time').value,'23:44');
+  ui.click('[data-group-edit]');await ui.waitFor(()=>ui.$('#group-meal-dialog').open);assert.equal(ui.$('#group-place'),null);assert.equal(ui.$('#group-meal-name').value,'Cena del ticket');assert.equal(ui.$('#group-meal-date').value,'2026-09-05');assert.equal(ui.$('#group-meal-time').value,'23:44');
   const restored=ui.w.TravelGroup.normalize(JSON.parse(JSON.stringify(ui.state.viajes[0].group)));assert.equal(restored.meals[0].time,'23:44');
  }finally{ui.close();}
 });
@@ -1059,7 +1059,7 @@ test('devoluciones por día y viaje, ajuste final y justificantes resumidos o de
   assert.equal(ui.$('[data-summary-person="p2"]').closest('tr').classList.contains('owes-me'),true);
   assert.equal(ui.$('[data-summary-person="p1"]').closest('tr').classList.contains('owes-me'),false);
   const body=()=>ui.$('#group-receipt-content tbody');
-  assert.match(body().querySelector('.report-new-day').textContent,/23.10.2026 .* Viernes/);assert.equal(body().querySelectorAll('tr:not(.report-new-day):not(.report-day-total)').length,2);assert.match(body().textContent,/La Orotava/);assert.equal(body().querySelectorAll('.report-day-total').length,1);
+  assert.match(body().querySelector('.report-new-day').textContent,/23.10.2026 .* Viernes/);assert.equal(body().querySelectorAll('tr:not(.report-new-day):not(.report-day-total)').length,2);assert.match(body().textContent,/Taxi · Traslado/);assert.doesNotMatch(body().textContent,/La Orotava/);assert.equal(body().querySelectorAll('.report-day-total').length,1);
   ui.input('#receipt-scope','trip');assert.equal(body().querySelectorAll('tr:not(.report-new-day):not(.report-day-total)').length,3);assert.equal(body().querySelectorAll('.report-day-total').length,2);assert.doesNotMatch(body().textContent,/Plato 1/);
   ui.input('#receipt-detail',true);assert.match(body().textContent,/Plato 1/);
   assert.match(body().textContent,/Diferencia asumida/);
@@ -1117,5 +1117,28 @@ test('un viaje lleva categoría, subcategoría y ciudad del editor al gasto pers
   assert.deepEqual([own.catId,own.subcatId,own.ciudadId,own.paisId],[3,4,12,5]);
   assert.equal(ui.state.viajes[0].group.meals[0].kind,'Traslado al hotel');
   assert.ok(!ui.state.categorias.some(c=>c.nombre==='Traslado al hotel'));
+ }finally{ui.close();}
+});
+
+test('grupos predefinidos conservan asistentes, gastos y borradores separados de la cena puntual',async()=>{
+ const ui=await setup();
+ try{
+  ui.input('#group-trip','');
+  async function create(name,people){
+    ui.click('#preset-create');ui.input('#preset-name',name);ui.input('#preset-names',people);ui.click('#preset-save');
+    await ui.waitFor(()=>!ui.$('#preset-dialog').open);
+    return ui.$('#preset-select').value;
+  }
+  const cousins=await create('Primos','Ana\nPere');
+  ui.click('#group-new-meal');await ui.waitFor(()=>ui.$('#group-meal-dialog').open);
+  assert.equal(ui.$('#group-meal-attendees').querySelectorAll('input:checked').length,3);
+  ui.input('#group-meal-name','Cena del viernes');ui.click('#group-save-draft');await ui.waitFor(()=>!ui.$('#group-meal-dialog').open);
+  const beach=await create('Playa','Isa');assert.notEqual(beach,cousins);
+  assert.equal(ui.$('#group-meals').querySelector('[data-group-edit]'),null);
+  ui.input('#group-trip','-1');assert.equal(ui.$('#group-meals').querySelector('[data-group-edit]'),null);
+  ui.input('#group-trip','');ui.input('#preset-select',cousins);
+  assert.match(ui.$('#group-meals').textContent,/Cena del viernes/);
+  assert.equal(ui.state.casualMeals.presetGroups.length,2);
+  assert.equal(ui.state.gastos.length,0);
  }finally{ui.close();}
 });

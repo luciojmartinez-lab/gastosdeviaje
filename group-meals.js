@@ -111,6 +111,9 @@
   }
   function normalize(value = {}) {
     const group = value && typeof value === 'object' ? copy(value) : {};
+    for(const meal of Array.isArray(group.meals)?group.meals:[]){
+      if(meal && !meal.name?.trim() && meal.place)meal.name=meal.place;
+    }
     return { ...group, version: 1, enabled: group.enabled === true, selfId: String(group.selfId || ''),
       integrate: group.integrate === true, revision: integer(group.revision),
       participants: Array.isArray(group.participants) ? group.participants.filter(p => p && p.id && p.name).map(p => ({ ...p, id: String(p.id), name: String(p.name), active: p.active !== false })) : [],

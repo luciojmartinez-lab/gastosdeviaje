@@ -15,8 +15,8 @@ test('la ayuda identifica fecha y versión y contiene las tres partes principale
   const html = await readFile(helpPath, 'utf8');
 
   assert.match(html, /Fecha de creación:<\/strong> 17 de julio de 2026/);
-  assert.match(html, /Última actualización:<\/strong> 4 de diciembre de 2026/);
-  assert.match(html, /Versión documentada:<\/strong> 800v102/);
+  assert.match(html, /Última actualización:<\/strong> 5 de diciembre de 2026/);
+  assert.match(html, /Versión documentada:<\/strong> 800v105/);
   assert.match(html, /id="objetivo"/);
   assert.match(html, /1\. Objetivo y filosofía de la aplicación/);
   assert.match(html, /id="flujo"/);
@@ -46,8 +46,8 @@ test('todos los modales tienen ayuda contextual con un destino documentado', asy
   const targets = new Map([...helpMap.matchAll(/'([^']+-dialog)': '([^']+)'/g)].map(match => [match[1], match[2]]));
   const helpIds = new Set([...help.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
 
-  assert.equal(allDialogIds.length, 41);
-  assert.equal(dialogIds.length, 38);
+  assert.equal(allDialogIds.length, 42);
+  assert.equal(dialogIds.length, 39);
   assert.equal(targets.size, dialogIds.length);
   for (const dialogId of dialogIds) {
     assert.ok(targets.has(dialogId), `Falta ayuda contextual para ${dialogId}`);
