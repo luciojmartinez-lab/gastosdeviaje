@@ -351,7 +351,7 @@
     const state=host.getState(), selected=state.selectedViajeIds?.length===1?String(state.selectedViajeIds[0]):'';
     $('#group-trip').innerHTML=options([{id:casualId,nombre:'Cena puntual (sin viaje)'},...state.viajes],presetMode?'':casualMode?casualId:selected,'Grupos predefinidos');
     const showPresets=!$('#group-trip').value;
-    $('#preset-controls').hidden=!showPresets;
+    $('#preset-controls').hidden=!showPresets; $('#preset-edit').hidden=!presetTrip(presetId);
     $('#preset-select').innerHTML=options(presets(),presetId,'Elige un grupo');
     const selectedTrip=trip(),group=selectedTrip?.group||api().normalize();
     $('#group-content').hidden=!selectedTrip; $('#group-empty').hidden=!!selectedTrip||showPresets;
@@ -687,11 +687,23 @@
       if(casualMode)render();else host.selectTrip(value);
     };
     $('#preset-select').onchange=()=>{presetId=Number($('#preset-select').value)||null;presetMode=true;casualMode=true;render();};
-    $('#preset-create').onclick=()=>{
-      $('#preset-name').value='';$('#preset-names').value='';$('#preset-message').textContent='';
-      $('#preset-people').innerHTML=ordered(host.getState().travelerCatalog||[]).map(p=>'<label class="check-option"><input type="checkbox" value="'+esc(p.id)+'">'+esc(p.name)+'</label>').join('');
+    let editingPreset, editingRevision, candidates;
+    function openPresetForm(preset){
+      editingPreset=preset;
+      editingRevision=casualTrip().group.revision;
+      const group=preset?.group;
+      candidates=(group?.participants||[]).filter(p=>p.id!==group.selfId).map(p=>({...p}));
+      for(const person of host.getState().travelerCatalog||[]){
+        if(!candidates.some(p=>p.id===person.id||p.catalogId===person.id||sameName(p.name,person.name)))
+          candidates.push({...person,catalogId:person.id,active:false});
+      }
+      $('#preset-dialog h2').textContent=preset?'Editar grupo predefinido':'Crear grupo predefinido';
+      $('#preset-name').value=preset?.nombre||'';$('#preset-names').value='';$('#preset-message').textContent='';
+      $('#preset-people').innerHTML=ordered(candidates).map(p=>'<label class="check-option"><input type="checkbox" value="'+esc(p.id)+'" '+(p.active&&!p.mealGuest?'checked':'')+'>'+esc(p.name)+'</label>').join('');
       $('#preset-dialog').showModal();$('#preset-name').focus();
-    };
+    }
+    $('#preset-create').onclick=()=>openPresetForm(null);
+    $('#preset-edit').onclick=()=>openPresetForm(presetTrip(presetId));
     $('#preset-cancel').onclick=()=>$('#preset-dialog').close();
     $('#preset-save').onclick=safe(async()=>{
       if(saving)return;
@@ -699,19 +711,26 @@
       if(!title)throw new Error('Escribe el nombre del grupo.');
       const rootGroup=api().normalize(casualTrip().group);
       const groups=rootGroup.presetGroups||[];
-      if(groups.some(p=>sameName(p.nombre,title)))throw new Error('Ya existe un grupo con ese nombre.');
-      const group=api().normalize({enabled:true,selfId:'__user__',participants:[{id:'__user__',name:'Yo',active:true}]});
-      for(const check of all('#preset-people input:checked')){
-        const person=host.getState().travelerCatalog.find(p=>p.id===check.value);
-        if(person)group.participants.push({...person,catalogId:person.id,active:true});
+      if(groups.some(p=>p.id!==editingPreset?.id&&sameName(p.nombre,title)))throw new Error('Ya existe un grupo con ese nombre.');
+      const group=api().normalize(editingPreset?.group||{enabled:true,selfId:'__user__',participants:[{id:'__user__',name:'Yo',active:true}]});
+      const selected=new Set(all('#preset-people input:checked').map(check=>check.value));
+      for(const person of group.participants){
+        if(person.id!==group.selfId)person.active=selected.has(person.id);
+        if(selected.has(person.id))delete person.mealGuest;
+      }
+      for(const person of candidates){
+        if(selected.has(person.id)&&!group.participants.some(p=>p.id===person.id))group.participants.push({...person,active:true});
       }
       for(const name of $('#preset-names').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)){
-        if(!group.participants.some(p=>sameName(p.name,name)))group.participants.push({id:uid(),name,active:true});
+        const person=group.participants.find(p=>sameName(p.name,name));
+        if(person){person.active=true;delete person.mealGuest;}
+        else group.participants.push({id:uid(),name,active:true});
       }
-      if(group.participants.length<2)throw new Error('Añade al menos una persona además de ti.');
-      const id=Math.min(casualId,...groups.map(p=>p.id))-1;
-      rootGroup.presetGroups=[...groups,{id,nombre:title,group}];
-      await commit(rootGroup,rootGroup.revision,casualId);
+      if(!group.participants.some(p=>p.active&&p.id!==group.selfId))throw new Error('Añade al menos una persona además de ti.');
+      const id=editingPreset?.id??Math.min(casualId,...groups.map(p=>p.id))-1;
+      group.revision+=1;
+      rootGroup.presetGroups=[...groups.filter(p=>p.id!==id),{id,nombre:title,group}];
+      await commit(rootGroup,editingRevision,casualId);
       presetId=id;presetMode=true;casualMode=true;$('#preset-dialog').close();render();
     },'#preset-message');
     $('#group-settings-save').onclick=safe(async()=>{const group=api().normalize(selectedJourney()?.group);group.enabled=true;group.selfId=$('#group-self').value;group.integrate=$('#group-integrate').checked;await commit(group,group.revision,selectedJourney()?.id);message('Identidad e integración guardadas.',false,'#travelers-message');});

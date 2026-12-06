@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Cuaderno de Bitácora por Lucio J Martínez</title>
-  <link rel="manifest" href="manifest.webmanifest?v=800v108">
+  <link rel="manifest" href="manifest.webmanifest?v=800v109">
   <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css?v=5.24.0">
-  <link rel="stylesheet" href="styles.css?v=800v108">
+  <link rel="stylesheet" href="styles.css?v=800v109">
   <link rel="preload" as="image" href="assets/bitacora-splash-mobile.png" media="(max-width: 640px)">
   <meta name="theme-color" content="#fffaf4">
   <link rel="icon" href="assets/train-book-32.png" sizes="32x32" type="image/png">
@@ -27,7 +27,7 @@
     <span></span>
   </div>
   <p>Preparando el viaje...</p>
-  <div class="app-loading-release"><strong>Versión 800v108 · 05/12/2026</strong></div>
+  <div class="app-loading-release"><strong>Versión 800v109 · 06/12/2026</strong></div>
 </div>
 <header>
   <a class="help-link header-help" href="ayuda.html">Ayuda</a>
@@ -43,7 +43,7 @@
     <button id="tab-config"><span class="desktop-label">Configuración</span><span class="mobile-label">Config.</span></button>
     <a class="help-link nav-help" href="ayuda.html">Ayuda</a>
   </nav>
-  <div class="app-version">800v108</div>
+  <div class="app-version">800v109</div>
 </header>
 
 <div id="offline-status" class="offline-status" role="status" aria-live="polite" hidden>
@@ -93,7 +93,7 @@
 
   <section id="view-grupo" style="display:none">
     <div class="card"><h2>Grupo → Gastos compartidos</h2><label for="group-trip">Viaje o grupo</label><select id="group-trip"></select>
-      <div id="preset-controls"><label for="preset-select">Grupo predefinido</label><select id="preset-select"></select><button type="button" class="btn" id="preset-create">Crear grupo</button></div>
+      <div id="preset-controls"><label for="preset-select">Grupo predefinido</label><select id="preset-select"></select><button type="button" class="btn" id="preset-create">Crear grupo</button><button type="button" class="btn" id="preset-edit" hidden>Editar grupo</button></div>
       <dialog id="preset-dialog" class="modal"><h2>Crear grupo predefinido</h2><label>Nombre del grupo<input id="preset-name" maxlength="100" placeholder="Por ejemplo, Primos"></label><fieldset><legend>Personas del grupo</legend><p>Tú ya estás incluido.</p><div id="preset-people"></div><label>Añadir nombres, uno por línea<textarea id="preset-names"></textarea></label></fieldset><p role="status" id="preset-message"></p><div class="actions"><button type="button" class="btn" id="preset-save">Guardar grupo</button><button type="button" class="ghost" id="preset-cancel">Cancelar</button></div></dialog><p id="group-message" role="status"></p><p id="group-empty">Selecciona un único viaje para gestionar su grupo.</p></div>
     <div id="group-content" hidden>
       <div class="card"><p id="group-selected-people"></p><button type="button" class="ghost" id="group-configure-people">Configurar otros viajeros</button></div>
@@ -1321,7 +1321,8 @@
     </div>
     <div id="backup-export-section">
     <div class="row3">
-      <div><label>Exportar</label><select id="backup-export-scope"><option value="all">Todos los viajes</option><option value="trip">Un viaje</option></select></div>
+      <div><label>Exportar</label><select id="backup-export-scope"><option value="all">Todos los viajes</option><option value="trip">Un viaje</option><option value="group">Grupo o comida sin viaje</option></select></div>
+      <div id="backup-group-field" hidden><label>Grupo o comida<select id="backup-group-choice"></select></label></div>
       <div id="backup-export-trip-field"><label>Viaje</label><select id="backup-export-trip"></select></div>
     </div>
     <div class="actions">
@@ -1427,26 +1428,26 @@
 </dialog>
 
 <script src="vendor/maplibre/maplibre-gl.js?v=5.24.0"></script>
-<script src="timeline-import.js?v=800v108"></script>
-<script src="gpx-import.js?v=800v108"></script>
-<script src="timeline-routing.js?v=800v108"></script>
-<script src="map-model.js?v=800v108"></script>
-<script src="ticket-camera.js?v=800v108"></script>
-<script src="tourism-photos.js?v=800v108"></script>
-<script src="city-guide.js?v=800v108"></script>
-<script src="receipt-access.js?v=800v108"></script>
-<script src="expense-receipt-ai.js?v=800v108"></script>
-<script src="group-meals.js?v=800v108"></script>
-<script src="group-ledger.js?v=800v108"></script>
-<script src="group-store.js?v=800v108"></script>
-<script src="group-receipt.js?v=800v108"></script>
-<script src="group-travelers.js?v=800v108"></script>
-<script src="group-ui.js?v=800v108"></script>
-<script src="preparation.js?v=800v108"></script>
-<script src="app.bundle.js?v=800v108"></script>
+<script src="timeline-import.js?v=800v109"></script>
+<script src="gpx-import.js?v=800v109"></script>
+<script src="timeline-routing.js?v=800v109"></script>
+<script src="map-model.js?v=800v109"></script>
+<script src="ticket-camera.js?v=800v109"></script>
+<script src="tourism-photos.js?v=800v109"></script>
+<script src="city-guide.js?v=800v109"></script>
+<script src="receipt-access.js?v=800v109"></script>
+<script src="expense-receipt-ai.js?v=800v109"></script>
+<script src="group-meals.js?v=800v109"></script>
+<script src="group-ledger.js?v=800v109"></script>
+<script src="group-store.js?v=800v109"></script>
+<script src="group-receipt.js?v=800v109"></script>
+<script src="group-travelers.js?v=800v109"></script>
+<script src="group-ui.js?v=800v109"></script>
+<script src="preparation.js?v=800v109"></script>
+<script src="app.bundle.js?v=800v109"></script>
 <script>
   if ('serviceWorker' in navigator) {
-    const pageVersion = '800v108';
+    const pageVersion = '800v109';
     const hadControllerAtStart = Boolean(navigator.serviceWorker.controller);
     let refreshing = false;
     let pendingUpdateVersion = '';
@@ -1501,7 +1502,7 @@
       }
     });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js?v=800v108', { updateViaCache: 'none' })
+      navigator.serviceWorker.register('./sw.js?v=800v109', { updateViaCache: 'none' })
         .then(registration => {
           const warmCurrentWorker = () => {
             const worker = navigator.serviceWorker.controller || registration.active;

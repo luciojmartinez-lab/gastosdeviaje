@@ -1,6 +1,6 @@
 const DB_NAME = 'gastos_viaje_db';
 const DB_VERSION = 10;
-const APP_VERSION = '800v108';
+const APP_VERSION = '800v109';
 const BLOG_TRANSIT_CITY_VALUE = '__transit__';
 const ROUTE_STOP_ROLE_DESTINATION = 'destination';
 const ROUTE_STOP_ROLE_TRANSIT = 'transit';
@@ -2957,7 +2957,7 @@ function parseTimelineFileInWorker(file, trip) {
       }));
   }
   return new Promise((resolve, reject) => {
-    const worker = new Worker('./timeline-import-worker.js?v=800v108');
+    const worker = new Worker('./timeline-import-worker.js?v=800v109');
     worker.addEventListener('message', event => {
       const payload = event.data || {};
       if (payload.type === 'status') {
@@ -3772,7 +3772,7 @@ function renderBackupHistory() {
   }
   const html = `<ul class="backup-history-list">${history.map(item => {
     const date = new Date(item.date);
-    const type = item.scope === 'trip' ? 'Un viaje' : 'Todos los viajes';
+    const type = item.scope === 'group' ? 'Grupo o comida sin viaje' : item.scope === 'trip' ? 'Un viaje' : 'Todos los viajes';
     return `<li><span class="backup-history-copy"><strong>${escapeHtml(item.filename || 'copia JSON')}</strong><span><b>${escapeHtml(backupReasonLabel(item.reason))}</b> · ${type} · ${date.toLocaleString('es-ES')}</span></span><button class="ghost compact-button" type="button" data-download-local-backup="${item.id}">Copiar a carpeta local</button></li>`;
   }).join('')}</ul>`;
   targets.forEach(el => { el.innerHTML = html; });
@@ -3968,7 +3968,7 @@ async function readImageMetadataForFile(file) {
       && typeof file.arrayBuffer === 'function';
     if ((!imageGpsCache.has(file) || !imageDateTimeCache.has(file)) && canContainExif) {
       try {
-        imageLocationModulePromise ||= import('./image-location.js?v=800v108');
+        imageLocationModulePromise ||= import('./image-location.js?v=800v109');
         const locationReader = await imageLocationModulePromise;
         const buffer = await file.arrayBuffer();
         const exifPoint = locationReader.extractImageGpsFromArrayBuffer(buffer);
@@ -4898,7 +4898,7 @@ async function recognizeExpenseTicketSource(prefix, source, options = {}) {
     setTicketOcrStatus(prefix, options.preparingMessage
       || `Preparando lectura en ${languages.map(ticketOcrLanguageName).join(', ')}…`);
     await warmTicketOcrLanguages(languages);
-    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v108');
+    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v109');
     const ocr = await ticketOcrModulePromise;
     const result = await ocr.recognizeTicket(source.source, {
       type: source.type,
@@ -5034,7 +5034,7 @@ async function readLensTicketText(prefix, text, options = {}) {
   if (!sourceText) return null;
   try {
     setTicketOcrStatus(prefix, 'Analizando el texto reconocido por Google Lens…');
-    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v108');
+    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v109');
     const ocr = await ticketOcrModulePromise;
     const fields = ocr.extractTicketFields(sourceText);
     if (fields.merchant) {
@@ -5588,7 +5588,7 @@ async function imageViewerExportBlob(record) {
   const point = storedImageCoordinates(record);
   const blob = record?.blob;
   if (!blob || !point || !/jpe?g/i.test(String(record.type || blob.type || ''))) return blob;
-  imageLocationModulePromise ||= import('./image-location.js?v=800v108');
+  imageLocationModulePromise ||= import('./image-location.js?v=800v109');
   const metadata = await imageLocationModulePromise;
   return metadata.embedGpsInJpegBlob(blob, point.latitude, point.longitude);
 }
@@ -6094,7 +6094,7 @@ function isPdfDocument(type, name, data) {
 let pdfViewerControllerPromise;
 async function openPdfDocument(blob,name,viewOptions = {}) {
   try{
-    const viewer=await (pdfViewerControllerPromise ||= import('./pdf-viewer.js?v=800v108').then(module=>module.createPdfViewer(document)));
+    const viewer=await (pdfViewerControllerPromise ||= import('./pdf-viewer.js?v=800v109').then(module=>module.createPdfViewer(document)));
     return await viewer.open(blob,name,viewOptions);
   }catch(error){pdfViewerControllerPromise=null;alert('No se ha podido abrir el visor PDF: '+(error.message||error));}
 }
@@ -7029,6 +7029,7 @@ function exportCurrentCsv() {
 
 function backupFilename(data) {
   const timestamp = backupTimestamp();
+  if(data.backupScope==='group')return 'gastos_'+slugFilePart(data.label)+'_'+timestamp+'.json';
   if (data.backupScope === 'trip' && data.viajes && data.viajes[0]) {
     return `gastos_${slugFilePart(data.viajes[0].nombre)}_${timestamp}.json`;
   }
@@ -10788,7 +10789,7 @@ async function routeItineraryPdf(name, stages, note = '', options = {}) {
     }
   }
   canvas.width = 1; canvas.height = 1;
-  const pdf = await (routeItineraryPdfPromise ||= import('./share-pdf.js?v=800v108'));
+  const pdf = await (routeItineraryPdfPromise ||= import('./share-pdf.js?v=800v109'));
   return pdf.buildImagePdfBlob(pages, {margin: 24});
 }
 
@@ -14726,7 +14727,82 @@ async function exportAll() {
   return buildBackupData('all');
 }
 
+async function saveCasualGroup(expected,group){
+      TravelGroup.validate(group);
+      const db=await openDB();
+      await new Promise((resolve,reject)=>{
+        const tx=db.transaction('appSettings','readwrite'),store=tx.objectStore('appSettings');
+        const read=store.get('casualMeals');
+        read.onsuccess=()=>{
+          if((read.result?.group?.revision||0)!==expected){tx.abort();return;}
+          store.put({key:'casualMeals',group:{...group,revision:expected+1}});
+        };
+        tx.oncomplete=resolve;
+        tx.onabort=()=>reject(tx.error||new Error('La cena ha cambiado. Actualiza y vuelve a revisar.'));
+      });
+      noteLocalDataChanged('appSettings');await loadAll();
+    }
+
+function groupBackupChoices(root){
+  const choices=[];
+  for(const entry of [{id:-1,nombre:'Cena puntual',group:root},...(root?.presetGroups||[])]){
+    if(entry.id!==-1)choices.push({entry,label:entry.nombre+' · Grupo completo'});
+    for(const meal of entry.group?.meals||[])choices.push({entry,meal,label:[entry.nombre,meal.date,meal.name||'Borrador'].filter(Boolean).join(' · ')});
+  }
+  return choices;
+}
+
+function exportGroupChoice(key){
+  const choice=groupBackupChoices(state.casualMeals).find(c=>groupBackupKey(c)===key);
+  if(!choice)throw new Error('Selecciona el grupo o la comida que quieres guardar.');
+  const {entry,meal,label}=choice;
+  const group=TravelGroup.normalize(entry.group);
+  delete group.presetGroups;
+  if(meal){
+    group.meals=[meal];
+    group.settlements=group.settlements.filter(p=>p.mealId===meal.id);
+    group.participants=group.participants.filter(p=>TravelGroup.participantInUse(group,p.id));
+  }
+  return {version:APP_VERSION,generatedAt:new Date().toISOString(),backupScope:'group',label,presetName:entry.id===-1?null:entry.nombre,mealId:meal?.id??null,group};
+}
+function groupBackupKey(choice){return JSON.stringify([choice.entry.id,choice.meal?.id??null]);}
+
+async function restoreGroupChoice(data){
+  if(!data.group||!Array.isArray(data.group.meals)||!Array.isArray(data.group.participants)||!Array.isArray(data.group.settlements)||data.group.presetGroups)throw new Error('La copia de grupo está incompleta.');
+  const incoming=TravelGroup.normalize(data.group);
+  TravelGroup.validate(incoming);
+  const single=data.mealId!=null;
+  if(single&&(incoming.meals.length!==1||incoming.meals[0].id!==data.mealId||incoming.settlements.some(p=>p.mealId!==data.mealId)))throw new Error('El contenido no corresponde a la comida seleccionada.');
+  if(data.presetName!==null&&(typeof data.presetName!=='string'||!data.presetName.trim()))throw new Error('Falta el nombre del grupo.');
+  if(!single&&!data.presetName)throw new Error('Falta el grupo de destino.');
+  const root=TravelGroup.normalize(state.casualMeals||{selfId:incoming.selfId,participants:incoming.participants.filter(p=>p.id===incoming.selfId)});
+  const expected=root.revision;
+  const presets=root.presetGroups||[];
+  const preset=presets.find(p=>p.nombre.localeCompare(data.presetName||'','es',{sensitivity:'base'})===0);
+  let group=data.presetName?(preset?.group||TravelGroup.normalize({enabled:true,selfId:incoming.selfId})):root;
+  const revision=group.revision+1;
+  if(single){
+    if(group.selfId&&group.selfId!==incoming.selfId)throw new Error('La identidad del grupo es diferente.');
+    for(const person of incoming.participants){
+      const existing=group.participants.find(p=>p.id===person.id);
+      if(existing&&existing.name!==person.name)throw new Error('Hay dos personas distintas con el mismo identificador.');
+      if(!existing)group.participants.push(person);
+    }
+    group.meals=group.meals.filter(m=>m.id!==data.mealId).concat(incoming.meals);
+    group.settlements=group.settlements.filter(p=>p.mealId!==data.mealId).concat(incoming.settlements);
+  }else group=incoming;
+  TravelGroup.validate(group);
+  if(data.presetName){
+    group.revision=revision;
+    if(preset)preset.group=group;
+    else presets.push({id:Math.min(-1,...presets.map(p=>p.id))-1,nombre:data.presetName,group});
+    root.presetGroups=presets;
+  }
+  await saveCasualGroup(expected,root);
+}
+
 function buildBackupData(scope = 'all', tripId = null) {
+  if (scope === 'group') return exportGroupChoice(tripId);
   if (scope === 'trip') return buildTripBackupData(tripId);
   return {
     version: APP_VERSION,
@@ -15636,7 +15712,7 @@ async function blogShareCanvasPdfBlob(canvas) {
     sourceY += sourceHeight;
   }
 
-  blogSharePdfModulePromise ||= import('./share-pdf.js?v=800v108');
+  blogSharePdfModulePromise ||= import('./share-pdf.js?v=800v109');
   const pdfBuilder = await blogSharePdfModulePromise;
   return pdfBuilder.buildImagePdfBlob(pageImages, { pageWidth, pageHeight, margin });
 }
@@ -16625,7 +16701,7 @@ function readBlobAsDataUrl(blob) {
 }
 
 function loadImageFile(file, options = {}) {
-  if(options.maxDimension)return import('./image-decode.js?v=800v108').then(module=>module.decodeImageFile(file,{maxDimension:options.maxDimension,loadFallback:()=>loadImageFile(file)}));
+  if(options.maxDimension)return import('./image-decode.js?v=800v109').then(module=>module.decodeImageFile(file,{maxDimension:options.maxDimension,loadFallback:()=>loadImageFile(file)}));
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const image = new Image();
@@ -18526,6 +18602,14 @@ function closePrintDialog() {
 }
 
 function syncBackupExportTripVisibility() {
+  const groupMode=$('#backup-export-scope')?.value==='group';
+  $('#backup-group-field').hidden=!groupMode;
+  if(groupMode){
+    const select=$('#backup-group-choice'),previous=select.value;
+    select.replaceChildren(new Option('Elige un grupo o una comida',''));
+    for(const choice of groupBackupChoices(state.casualMeals))select.add(new Option(choice.label,groupBackupKey(choice)));
+    select.value=previous;
+  }
   const tripMode = $('#backup-export-scope') && $('#backup-export-scope').value === 'trip';
   const field = $('#backup-export-trip-field');
   if (field) field.style.display = tripMode ? '' : 'none';
@@ -19200,7 +19284,7 @@ async function handleBackupDownload() {
       autoDownload: true,
       onProgress:reportBackupProgress,
       scope: $('#backup-export-scope').value,
-      tripId: $('#backup-export-trip').value
+      tripId: $('#backup-export-scope').value==='group'?$('#backup-group-choice').value:$('#backup-export-trip').value
     });
     const { filename, data, saveMethod } = result;
     const folderSetting = await getBackupDirectorySetting();
@@ -19215,6 +19299,7 @@ async function handleBackupDownload() {
     setMessage('#msg-backup', localDetail);
     setMessage('#msg-export', localDetail);
     setBackupUploadState(false);
+    if(data.backupScope==='group'){showBackupResultSoon('Copia local creada',localDetail);return;}
     if (confirm('La subida a la nube puede tardar un poco, especialmente si la copia contiene fotos o documentos. Mientras se realiza verás el aviso “Subiendo copia a la nube…”. ¿Quieres continuar?')) {
       setBackupUploadState(true, 'Subiendo copia a la nube…', 'Puede tardar un poco si contiene fotos o documentos.');
       try {
@@ -19700,7 +19785,7 @@ function bindExpenseAIEvents() {
     localBusy:prefix=>!!$(`#${prefix}-ticket-read`)?.dataset.busy,
     sync:syncTicketOcrAvailability,
     hasTranslation:prefix=>!!pendingExpenseTicketTranslations[prefix]?.data,
-    status:async code=>(await import('./receipt-ai.js?v=800v108')).getReceiptAIStatus(fetch,code),
+    status:async code=>(await import('./receipt-ai.js?v=800v109')).getReceiptAIStatus(fetch,code),
     prepare:async prefix=>{
       await pendingExpenseTicketLocationChecks[prefix];
       const source=ticketOcrSource(prefix);if(!source)throw new Error('Selecciona una imagen o un PDF del ticket.');
@@ -19714,7 +19799,7 @@ function bindExpenseAIEvents() {
       if(!(blob instanceof Blob)||!/^image\//.test(blob.type))throw new Error('Selecciona una imagen o un PDF del ticket.');
       return compressGroupTicketPhoto(new File([blob],source.name||'ticket.jpg',{type:blob.type}));
     },
-    read:async(photo,code,progress)=>(await import('./receipt-ai.js?v=800v108')).readReceiptWithAI({ticketData:photo.data},{accessCode:code,consent:true,mode:'expense',categories:expenseAICategoryOptions()},progress),
+    read:async(photo,code,progress)=>(await import('./receipt-ai.js?v=800v109')).readReceiptWithAI({ticketData:photo.data},{accessCode:code,consent:true,mode:'expense',categories:expenseAICategoryOptions()},progress),
     apply:applyExpenseAIProposal
   });
 }
@@ -19734,21 +19819,7 @@ function bindGroupEvents() {
         state.travelerCatalog=result.items;state.travelerCatalogRevision=result.revision;
       }else await loadAll();
     },
-    saveCasual: async (expected,group)=>{
-      TravelGroup.validate(group);
-      const db=await openDB();
-      await new Promise((resolve,reject)=>{
-        const tx=db.transaction('appSettings','readwrite'),store=tx.objectStore('appSettings');
-        const read=store.get('casualMeals');
-        read.onsuccess=()=>{
-          if((read.result?.group?.revision||0)!==expected){tx.abort();return;}
-          store.put({key:'casualMeals',group:{...group,revision:expected+1}});
-        };
-        tx.oncomplete=resolve;
-        tx.onabort=()=>reject(tx.error||new Error('La cena ha cambiado. Actualiza y vuelve a revisar.'));
-      });
-      noteLocalDataChanged('appSettings');await loadAll();
-    },
+    saveCasual: (expected,group)=>saveCasualGroup(expected,group),
     refresh: () => loadAll(),
     selectTrip: id => applySelectedTrip(id),
     save: async (tripId, revision, group) => {
@@ -19772,12 +19843,12 @@ function bindGroupEvents() {
       return photos;
     },
     recognize: async (meal, progress) => {
-      ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v108');
+      ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v109');
       const ocr = await ticketOcrModulePromise;
       return recognizeGroupTicket(meal,progress,ocr.recognizeTicket);
     },
-    aiStatus: async () => (await import('./receipt-ai.js?v=800v108')).getReceiptAIStatus(fetch,ReceiptAccess.get()),
-    recognizeAI: async (meal, options, progress) => (await import('./receipt-ai.js?v=800v108')).readReceiptWithAI(meal, options, progress),
+    aiStatus: async () => (await import('./receipt-ai.js?v=800v109')).getReceiptAIStatus(fetch,ReceiptAccess.get()),
+    recognizeAI: async (meal, options, progress) => (await import('./receipt-ai.js?v=800v109')).readReceiptWithAI(meal, options, progress),
     share: async text => {
       if (navigator.share) { try { await navigator.share({ title: 'Reparto de comida', text }); return; } catch (error) { if (error.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(text); }
@@ -21677,12 +21748,20 @@ function bindEvents() {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
     try {
+      const data = JSON.parse(await file.text());
+      if(data.backupScope==='group'){
+        const target=data.mealId!=null?'la comida '+(data.group?.meals?.[0]?.name||'seleccionada'):'el grupo completo '+data.presetName;
+        if(!confirm('¿Restaurar '+target+'? Si ya existe, se reemplazará.'))return;
+        await restoreGroupChoice(data);
+        showBackupResult('Importación realizada',file.name);
+        return;
+      }
       const mode = $('#backup-import-mode') ? $('#backup-import-mode').value : 'all';
       const ok = confirm(mode === 'trip'
         ? 'Importar reemplazará los gastos y cuentas propias del viaje elegido. ¿Continuar?'
         : 'Importar reemplazará todos los datos locales actuales. Si quieres conservarlos, cancela y exporta primero. ¿Continuar?');
       if (!ok) return;
-      const data = JSON.parse(await file.text());
+
       if (mode === 'trip') await importTripBackup(data, $('#backup-import-trip').value);
       else await importAll(data);
       await loadAll();
@@ -21745,7 +21824,7 @@ async function saveBlogCameraOriginal() {
   const point = storedImageCoordinates(activeBlogImage);
   let exportBlob = file;
   if (point && /jpe?g/i.test(String(file.type || file.name || ''))) {
-    imageLocationModulePromise ||= import('./image-location.js?v=800v108');
+    imageLocationModulePromise ||= import('./image-location.js?v=800v109');
     const metadata = await imageLocationModulePromise;
     exportBlob = await metadata.embedGpsInJpegBlob(file, point.latitude, point.longitude);
   }
