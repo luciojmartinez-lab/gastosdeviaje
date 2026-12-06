@@ -1,6 +1,6 @@
 const DB_NAME = 'gastos_viaje_db';
 const DB_VERSION = 10;
-const APP_VERSION = '800v110';
+const APP_VERSION = '800v111';
 const BLOG_TRANSIT_CITY_VALUE = '__transit__';
 const ROUTE_STOP_ROLE_DESTINATION = 'destination';
 const ROUTE_STOP_ROLE_TRANSIT = 'transit';
@@ -1902,7 +1902,7 @@ function syncTripSelectsFromSelection() {
   const value = ids.length === 1 ? String(ids[0]) : '';
   if ($('#f-viaje')) $('#f-viaje').value = value;
   if ($('#r-viaje')) $('#r-viaje').value = value;
-  if ($('#map-viaje')) $('#map-viaje').value = value;
+  if ($('#map-viaje')) $('#map-viaje').value = state.mapYear ? 'year:'+state.mapYear : value;
   if ($('#c-viaje')) $('#c-viaje').value = value;
   if ($('#prep-viaje')) $('#prep-viaje').value = value;
   if ($('#prep-config-viaje')) $('#prep-config-viaje').value = value;
@@ -1912,6 +1912,7 @@ function syncTripSelectsFromSelection() {
 }
 
 function setSelectedTrips(ids, options = {}) {
+  state.mapYear = options.mapYear || null;
   state.selectedViajeIds = [...new Set((ids || []).map(Number).filter(Boolean))];
   if (options.preserveMapState !== true) {
     tripMapState.showPlanned = true;
@@ -2957,7 +2958,7 @@ function parseTimelineFileInWorker(file, trip) {
       }));
   }
   return new Promise((resolve, reject) => {
-    const worker = new Worker('./timeline-import-worker.js?v=800v110');
+    const worker = new Worker('./timeline-import-worker.js?v=800v111');
     worker.addEventListener('message', event => {
       const payload = event.data || {};
       if (payload.type === 'status') {
@@ -3968,7 +3969,7 @@ async function readImageMetadataForFile(file) {
       && typeof file.arrayBuffer === 'function';
     if ((!imageGpsCache.has(file) || !imageDateTimeCache.has(file)) && canContainExif) {
       try {
-        imageLocationModulePromise ||= import('./image-location.js?v=800v110');
+        imageLocationModulePromise ||= import('./image-location.js?v=800v111');
         const locationReader = await imageLocationModulePromise;
         const buffer = await file.arrayBuffer();
         const exifPoint = locationReader.extractImageGpsFromArrayBuffer(buffer);
@@ -4898,7 +4899,7 @@ async function recognizeExpenseTicketSource(prefix, source, options = {}) {
     setTicketOcrStatus(prefix, options.preparingMessage
       || `Preparando lectura en ${languages.map(ticketOcrLanguageName).join(', ')}…`);
     await warmTicketOcrLanguages(languages);
-    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v110');
+    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v111');
     const ocr = await ticketOcrModulePromise;
     const result = await ocr.recognizeTicket(source.source, {
       type: source.type,
@@ -5034,7 +5035,7 @@ async function readLensTicketText(prefix, text, options = {}) {
   if (!sourceText) return null;
   try {
     setTicketOcrStatus(prefix, 'Analizando el texto reconocido por Google Lens…');
-    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v110');
+    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v111');
     const ocr = await ticketOcrModulePromise;
     const fields = ocr.extractTicketFields(sourceText);
     if (fields.merchant) {
@@ -5588,7 +5589,7 @@ async function imageViewerExportBlob(record) {
   const point = storedImageCoordinates(record);
   const blob = record?.blob;
   if (!blob || !point || !/jpe?g/i.test(String(record.type || blob.type || ''))) return blob;
-  imageLocationModulePromise ||= import('./image-location.js?v=800v110');
+  imageLocationModulePromise ||= import('./image-location.js?v=800v111');
   const metadata = await imageLocationModulePromise;
   return metadata.embedGpsInJpegBlob(blob, point.latitude, point.longitude);
 }
@@ -6094,7 +6095,7 @@ function isPdfDocument(type, name, data) {
 let pdfViewerControllerPromise;
 async function openPdfDocument(blob,name,viewOptions = {}) {
   try{
-    const viewer=await (pdfViewerControllerPromise ||= import('./pdf-viewer.js?v=800v110').then(module=>module.createPdfViewer(document)));
+    const viewer=await (pdfViewerControllerPromise ||= import('./pdf-viewer.js?v=800v111').then(module=>module.createPdfViewer(document)));
     return await viewer.open(blob,name,viewOptions);
   }catch(error){pdfViewerControllerPromise=null;alert('No se ha podido abrir el visor PDF: '+(error.message||error));}
 }
@@ -8393,7 +8394,8 @@ function renderTripSelectors() {
   fillSelect('#prep-config-viaje', trips, '(elige un viaje)');
   fillSelect('#f-viaje', trips, '(todos)');
   fillSelect('#r-viaje', trips, '(todos)');
-  fillSelect('#map-viaje', trips, '(todos)');
+  const mapYears=[...new Set(state.viajes.map(getTripYear))].filter(year=>/^\d{4}$/.test(year)).sort().reverse();
+  fillSelect('#map-viaje', [...mapYears.map(year=>({value:'year:'+year,label:'Año '+year})),...trips], '(todos)');
   fillSelect('#c-viaje', trips, '(todas; crear plantilla global)');
   if ($('#edit-gasto-viaje')) fillSelect('#edit-gasto-viaje', trips, '(sin viaje)');
   fillSelect('#backup-export-trip', trips, '(elige viaje)');
@@ -10790,7 +10792,7 @@ async function routeItineraryPdf(name, stages, note = '', options = {}) {
     }
   }
   canvas.width = 1; canvas.height = 1;
-  const pdf = await (routeItineraryPdfPromise ||= import('./share-pdf.js?v=800v110'));
+  const pdf = await (routeItineraryPdfPromise ||= import('./share-pdf.js?v=800v111'));
   return pdf.buildImagePdfBlob(pages, {margin: 24});
 }
 
@@ -15773,7 +15775,7 @@ async function blogShareCanvasPdfBlob(canvas) {
     sourceY += sourceHeight;
   }
 
-  blogSharePdfModulePromise ||= import('./share-pdf.js?v=800v110');
+  blogSharePdfModulePromise ||= import('./share-pdf.js?v=800v111');
   const pdfBuilder = await blogSharePdfModulePromise;
   return pdfBuilder.buildImagePdfBlob(pageImages, { pageWidth, pageHeight, margin });
 }
@@ -16762,7 +16764,7 @@ function readBlobAsDataUrl(blob) {
 }
 
 function loadImageFile(file, options = {}) {
-  if(options.maxDimension)return import('./image-decode.js?v=800v110').then(module=>module.decodeImageFile(file,{maxDimension:options.maxDimension,loadFallback:()=>loadImageFile(file)}));
+  if(options.maxDimension)return import('./image-decode.js?v=800v111').then(module=>module.decodeImageFile(file,{maxDimension:options.maxDimension,loadFallback:()=>loadImageFile(file)}));
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const image = new Image();
@@ -18454,7 +18456,9 @@ function setTab(id, options = {}) {
 }
 
 function applySelectedTrip(id) {
-  setSelectedTrips(id ? [Number(id)] : []);
+  const year=typeof id==='string' && /^year:\d{4}$/.test(id) ? id.slice(5) : null;
+  const ids=year ? state.viajes.filter(trip=>getTripYear(trip)===year).map(trip=>trip.id) : id ? [Number(id)] : [];
+  setSelectedTrips(ids,{mapYear:year});
   renderViajesHome();
   renderFilterAccountSelector();
   renderResumenAccountSelector();
@@ -19855,7 +19859,7 @@ function bindExpenseAIEvents() {
     localBusy:prefix=>!!$(`#${prefix}-ticket-read`)?.dataset.busy,
     sync:syncTicketOcrAvailability,
     hasTranslation:prefix=>!!pendingExpenseTicketTranslations[prefix]?.data,
-    status:async code=>(await import('./receipt-ai.js?v=800v110')).getReceiptAIStatus(fetch,code),
+    status:async code=>(await import('./receipt-ai.js?v=800v111')).getReceiptAIStatus(fetch,code),
     prepare:async prefix=>{
       await pendingExpenseTicketLocationChecks[prefix];
       const source=ticketOcrSource(prefix);if(!source)throw new Error('Selecciona una imagen o un PDF del ticket.');
@@ -19869,7 +19873,7 @@ function bindExpenseAIEvents() {
       if(!(blob instanceof Blob)||!/^image\//.test(blob.type))throw new Error('Selecciona una imagen o un PDF del ticket.');
       return compressGroupTicketPhoto(new File([blob],source.name||'ticket.jpg',{type:blob.type}));
     },
-    read:async(photo,code,progress)=>(await import('./receipt-ai.js?v=800v110')).readReceiptWithAI({ticketData:photo.data},{accessCode:code,consent:true,mode:'expense',categories:expenseAICategoryOptions()},progress),
+    read:async(photo,code,progress)=>(await import('./receipt-ai.js?v=800v111')).readReceiptWithAI({ticketData:photo.data},{accessCode:code,consent:true,mode:'expense',categories:expenseAICategoryOptions()},progress),
     apply:applyExpenseAIProposal
   });
 }
@@ -19913,12 +19917,12 @@ function bindGroupEvents() {
       return photos;
     },
     recognize: async (meal, progress) => {
-      ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v110');
+      ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v111');
       const ocr = await ticketOcrModulePromise;
       return recognizeGroupTicket(meal,progress,ocr.recognizeTicket);
     },
-    aiStatus: async () => (await import('./receipt-ai.js?v=800v110')).getReceiptAIStatus(fetch,ReceiptAccess.get()),
-    recognizeAI: async (meal, options, progress) => (await import('./receipt-ai.js?v=800v110')).readReceiptWithAI(meal, options, progress),
+    aiStatus: async () => (await import('./receipt-ai.js?v=800v111')).getReceiptAIStatus(fetch,ReceiptAccess.get()),
+    recognizeAI: async (meal, options, progress) => (await import('./receipt-ai.js?v=800v111')).readReceiptWithAI(meal, options, progress),
     share: async text => {
       if (navigator.share) { try { await navigator.share({ title: 'Reparto de comida', text }); return; } catch (error) { if (error.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(text); }
@@ -20701,7 +20705,7 @@ function bindEvents() {
     renderTripMap();
   };
   $('#map-viaje').onchange = () => {
-    applySelectedTrip($('#map-viaje').value ? Number($('#map-viaje').value) : null);
+    applySelectedTrip($('#map-viaje').value);
   };
   $('#r-viaje').onchange = () => {
     setSelectedTrips($('#r-viaje').value ? [Number($('#r-viaje').value)] : []);
@@ -21900,7 +21904,7 @@ async function saveBlogCameraOriginal() {
   const point = storedImageCoordinates(activeBlogImage);
   let exportBlob = file;
   if (point && /jpe?g/i.test(String(file.type || file.name || ''))) {
-    imageLocationModulePromise ||= import('./image-location.js?v=800v110');
+    imageLocationModulePromise ||= import('./image-location.js?v=800v111');
     const metadata = await imageLocationModulePromise;
     exportBlob = await metadata.embedGpsInJpegBlob(file, point.latitude, point.longitude);
   }
