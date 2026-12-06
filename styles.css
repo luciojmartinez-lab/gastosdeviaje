@@ -6198,3 +6198,11 @@ input[data-access-code="hidden"] { -webkit-text-security: disc; }
 #personal-edit-dialog{padding:24px;width:min(540px,92vw);box-sizing:border-box}
 
 #group-meal-form [hidden] { display: none !important; }
+
+.map-position-confirm {
+  width: min(460px, calc(100vw - 24px));
+}
+.map-position-message {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
