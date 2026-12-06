@@ -1,6 +1,6 @@
 const DB_NAME = 'gastos_viaje_db';
 const DB_VERSION = 10;
-const APP_VERSION = '800v109';
+const APP_VERSION = '800v110';
 const BLOG_TRANSIT_CITY_VALUE = '__transit__';
 const ROUTE_STOP_ROLE_DESTINATION = 'destination';
 const ROUTE_STOP_ROLE_TRANSIT = 'transit';
@@ -2957,7 +2957,7 @@ function parseTimelineFileInWorker(file, trip) {
       }));
   }
   return new Promise((resolve, reject) => {
-    const worker = new Worker('./timeline-import-worker.js?v=800v109');
+    const worker = new Worker('./timeline-import-worker.js?v=800v110');
     worker.addEventListener('message', event => {
       const payload = event.data || {};
       if (payload.type === 'status') {
@@ -3772,7 +3772,7 @@ function renderBackupHistory() {
   }
   const html = `<ul class="backup-history-list">${history.map(item => {
     const date = new Date(item.date);
-    const type = item.scope === 'group' ? 'Grupo o comida sin viaje' : item.scope === 'trip' ? 'Un viaje' : 'Todos los viajes';
+    const type = item.scope === 'year' ? 'Un año' : item.scope === 'group' ? 'Grupo o comida sin viaje' : item.scope === 'trip' ? 'Un viaje' : 'Todos los viajes';
     return `<li><span class="backup-history-copy"><strong>${escapeHtml(item.filename || 'copia JSON')}</strong><span><b>${escapeHtml(backupReasonLabel(item.reason))}</b> · ${type} · ${date.toLocaleString('es-ES')}</span></span><button class="ghost compact-button" type="button" data-download-local-backup="${item.id}">Copiar a carpeta local</button></li>`;
   }).join('')}</ul>`;
   targets.forEach(el => { el.innerHTML = html; });
@@ -3968,7 +3968,7 @@ async function readImageMetadataForFile(file) {
       && typeof file.arrayBuffer === 'function';
     if ((!imageGpsCache.has(file) || !imageDateTimeCache.has(file)) && canContainExif) {
       try {
-        imageLocationModulePromise ||= import('./image-location.js?v=800v109');
+        imageLocationModulePromise ||= import('./image-location.js?v=800v110');
         const locationReader = await imageLocationModulePromise;
         const buffer = await file.arrayBuffer();
         const exifPoint = locationReader.extractImageGpsFromArrayBuffer(buffer);
@@ -4898,7 +4898,7 @@ async function recognizeExpenseTicketSource(prefix, source, options = {}) {
     setTicketOcrStatus(prefix, options.preparingMessage
       || `Preparando lectura en ${languages.map(ticketOcrLanguageName).join(', ')}…`);
     await warmTicketOcrLanguages(languages);
-    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v109');
+    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v110');
     const ocr = await ticketOcrModulePromise;
     const result = await ocr.recognizeTicket(source.source, {
       type: source.type,
@@ -5034,7 +5034,7 @@ async function readLensTicketText(prefix, text, options = {}) {
   if (!sourceText) return null;
   try {
     setTicketOcrStatus(prefix, 'Analizando el texto reconocido por Google Lens…');
-    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v109');
+    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v110');
     const ocr = await ticketOcrModulePromise;
     const fields = ocr.extractTicketFields(sourceText);
     if (fields.merchant) {
@@ -5588,7 +5588,7 @@ async function imageViewerExportBlob(record) {
   const point = storedImageCoordinates(record);
   const blob = record?.blob;
   if (!blob || !point || !/jpe?g/i.test(String(record.type || blob.type || ''))) return blob;
-  imageLocationModulePromise ||= import('./image-location.js?v=800v109');
+  imageLocationModulePromise ||= import('./image-location.js?v=800v110');
   const metadata = await imageLocationModulePromise;
   return metadata.embedGpsInJpegBlob(blob, point.latitude, point.longitude);
 }
@@ -6094,7 +6094,7 @@ function isPdfDocument(type, name, data) {
 let pdfViewerControllerPromise;
 async function openPdfDocument(blob,name,viewOptions = {}) {
   try{
-    const viewer=await (pdfViewerControllerPromise ||= import('./pdf-viewer.js?v=800v109').then(module=>module.createPdfViewer(document)));
+    const viewer=await (pdfViewerControllerPromise ||= import('./pdf-viewer.js?v=800v110').then(module=>module.createPdfViewer(document)));
     return await viewer.open(blob,name,viewOptions);
   }catch(error){pdfViewerControllerPromise=null;alert('No se ha podido abrir el visor PDF: '+(error.message||error));}
 }
@@ -7029,6 +7029,7 @@ function exportCurrentCsv() {
 
 function backupFilename(data) {
   const timestamp = backupTimestamp();
+  if(data.backupScope==='year')return 'gastos_'+data.year+'_'+timestamp+'.json';
   if(data.backupScope==='group')return 'gastos_'+slugFilePart(data.label)+'_'+timestamp+'.json';
   if (data.backupScope === 'trip' && data.viajes && data.viajes[0]) {
     return `gastos_${slugFilePart(data.viajes[0].nombre)}_${timestamp}.json`;
@@ -10789,7 +10790,7 @@ async function routeItineraryPdf(name, stages, note = '', options = {}) {
     }
   }
   canvas.width = 1; canvas.height = 1;
-  const pdf = await (routeItineraryPdfPromise ||= import('./share-pdf.js?v=800v109'));
+  const pdf = await (routeItineraryPdfPromise ||= import('./share-pdf.js?v=800v110'));
   return pdf.buildImagePdfBlob(pages, {margin: 24});
 }
 
@@ -14768,6 +14769,10 @@ function exportGroupChoice(key){
 function groupBackupKey(choice){return JSON.stringify([choice.entry.id,choice.meal?.id??null]);}
 
 async function restoreGroupChoice(data){
+  const root=mergeGroupChoice(data,state.casualMeals);
+  await saveCasualGroup(root.revision,root);
+}
+function mergeGroupChoice(data,current){
   if(!data.group||!Array.isArray(data.group.meals)||!Array.isArray(data.group.participants)||!Array.isArray(data.group.settlements)||data.group.presetGroups)throw new Error('La copia de grupo está incompleta.');
   const incoming=TravelGroup.normalize(data.group);
   TravelGroup.validate(incoming);
@@ -14775,8 +14780,8 @@ async function restoreGroupChoice(data){
   if(single&&(incoming.meals.length!==1||incoming.meals[0].id!==data.mealId||incoming.settlements.some(p=>p.mealId!==data.mealId)))throw new Error('El contenido no corresponde a la comida seleccionada.');
   if(data.presetName!==null&&(typeof data.presetName!=='string'||!data.presetName.trim()))throw new Error('Falta el nombre del grupo.');
   if(!single&&!data.presetName)throw new Error('Falta el grupo de destino.');
-  const root=TravelGroup.normalize(state.casualMeals||{selfId:incoming.selfId,participants:incoming.participants.filter(p=>p.id===incoming.selfId)});
-  const expected=root.revision;
+  const root=TravelGroup.normalize(current||{selfId:incoming.selfId,participants:incoming.participants.filter(p=>p.id===incoming.selfId)});
+
   const presets=root.presetGroups||[];
   const preset=presets.find(p=>p.nombre.localeCompare(data.presetName||'','es',{sensitivity:'base'})===0);
   let group=data.presetName?(preset?.group||TravelGroup.normalize({enabled:true,selfId:incoming.selfId})):root;
@@ -14798,10 +14803,11 @@ async function restoreGroupChoice(data){
     else presets.push({id:Math.min(-1,...presets.map(p=>p.id))-1,nombre:data.presetName,group});
     root.presetGroups=presets;
   }
-  await saveCasualGroup(expected,root);
+  return root;
 }
 
 function buildBackupData(scope = 'all', tripId = null) {
+  if (scope === 'year') return buildAnnualBackup(tripId);
   if (scope === 'group') return exportGroupChoice(tripId);
   if (scope === 'trip') return buildTripBackupData(tripId);
   return {
@@ -14824,6 +14830,61 @@ function buildBackupData(scope = 'all', tripId = null) {
     monedas: state.monedas,
     transferencias: state.transferencias
   };
+}
+
+function annualBackupYears(){
+  const dates=[...state.viajes.map(getTripYear),...groupBackupChoices(state.casualMeals).map(c=>c.meal?.date?.slice(0,4))];
+  return [...new Set(dates.filter(year=>/^\d{4}$/.test(year)))].sort().reverse();
+}
+
+function buildAnnualBackup(year){
+  if(!annualBackupYears().includes(year))throw new Error('Elige un año con datos.');
+  const trips=state.viajes.filter(trip=>getTripYear(trip)===year);
+  const archives=trips.map(trip=>buildTripBackupData(trip.id));
+  const result={version:APP_VERSION,generatedAt:new Date().toISOString(),backupScope:'year',year};
+  for(const key of ['viajes','cuentas','gastos','viajeDocumentos','blogEntries','timelineDays','transferencias']){
+    result[key]=Array.from(new Map(archives.flatMap(a=>a[key]).map(row=>[row.id,row])).values());
+  }
+  for(const key of ['categorias','lugares','monedas','photoTypes','preparationCatalog','travelerCatalog'])result[key]=state[key];
+  result.meals=groupBackupChoices(state.casualMeals).filter(c=>c.meal?.date?.slice(0,4)===year).map(c=>exportGroupChoice(groupBackupKey(c)));
+  return result;
+}
+
+async function restoreAnnualBackup(data){
+  if(!/^\d{4}$/.test(data.year)||!Array.isArray(data.viajes)||!Array.isArray(data.meals)||data.viajes.some(t=>getTripYear(t)!==data.year))throw new Error('Copia anual no válida.');
+  const ids=new Set(data.viajes.map(t=>t.id)),operations=[];
+  for(const trip of data.viajes){
+    const existing=state.viajes.find(t=>t.id===trip.id);
+    if(existing&&(existing.nombre!==trip.nombre||getTripYear(existing)!==data.year))throw new Error('El identificador del viaje ya corresponde a otro viaje.');
+    if(trip.group)TravelGroup.validate(TravelGroup.normalize(trip.group));
+  }
+  for(const key of ['viajes','cuentas','gastos','viajeDocumentos','blogEntries','timelineDays','transferencias','categorias','lugares','monedas']){
+    if(!Array.isArray(data[key]))throw new Error('Falta una sección de la copia anual.');
+    const field=key==='monedas'?'codigo':'id',existing=new Map(state[key].map(row=>[row[field],row]));
+    for(const row of data[key]){
+      if(row[field]==null)throw new Error('Hay un registro sin identificador.');
+      if(['gastos','viajeDocumentos','blogEntries','timelineDays'].includes(key)&&!ids.has(row.viajeId))throw new Error('Hay datos que pertenecen a otro viaje.');
+      const previous=existing.get(row[field]);
+      if(previous&&row.viajeId!=null&&previous.viajeId!==row.viajeId)throw new Error('Un registro ya pertenece a otro viaje.');
+      if(!previous)operations.push({store:key==='viajeDocumentos'?'tripDocuments':key,type:'add',data:row});
+    }
+  }
+  let root=state.casualMeals;
+  for(const copy of data.meals){
+    const meal=copy.group?.meals?.[0];
+    if(!meal||!copy.mealId||meal.date?.slice(0,4)!==data.year)throw new Error('Comida fuera del año seleccionado.');
+    const group=copy.presetName?root?.presetGroups?.find(p=>p.nombre.localeCompare(copy.presetName,'es',{sensitivity:'base'})===0)?.group:root;
+    if(!group?.meals?.some(m=>m.id===copy.mealId))root=mergeGroupChoice(copy,root);
+  }
+  if(root!==state.casualMeals)operations.push({store:'appSettings',type:'put',data:{key:'casualMeals',group:{...root,revision:root.revision+1}}});
+  const settings=[
+    {key:PHOTO_TYPES_SETTING_KEY,items:normalizePhotoTypes([...state.photoTypes,...(data.photoTypes||[]).filter(t=>!state.photoTypes.some(p=>p.id===t.id))])},
+    {key:PREPARATION_CATALOG_SETTING_KEY,items:TravelPreparation.mergeCatalog(state.preparationCatalog,data.preparationCatalog)},
+    {key:TravelGroupTravelers.KEY,items:TravelGroupTravelers.mergeCatalog(state.travelerCatalog,data.travelerCatalog),revision:(state.travelerCatalogRevision||0)+1}
+  ];
+  operations.push(...settings.map(setting=>({store:'appSettings',type:'put',data:setting})));
+  await commitBackupOperations(operations);
+  noteLocalDataChanged('viajes');await loadAll();
 }
 
 async function exportTripBackup(tripId) {
@@ -15712,7 +15773,7 @@ async function blogShareCanvasPdfBlob(canvas) {
     sourceY += sourceHeight;
   }
 
-  blogSharePdfModulePromise ||= import('./share-pdf.js?v=800v109');
+  blogSharePdfModulePromise ||= import('./share-pdf.js?v=800v110');
   const pdfBuilder = await blogSharePdfModulePromise;
   return pdfBuilder.buildImagePdfBlob(pageImages, { pageWidth, pageHeight, margin });
 }
@@ -16701,7 +16762,7 @@ function readBlobAsDataUrl(blob) {
 }
 
 function loadImageFile(file, options = {}) {
-  if(options.maxDimension)return import('./image-decode.js?v=800v109').then(module=>module.decodeImageFile(file,{maxDimension:options.maxDimension,loadFallback:()=>loadImageFile(file)}));
+  if(options.maxDimension)return import('./image-decode.js?v=800v110').then(module=>module.decodeImageFile(file,{maxDimension:options.maxDimension,loadFallback:()=>loadImageFile(file)}));
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const image = new Image();
@@ -18602,6 +18663,15 @@ function closePrintDialog() {
 }
 
 function syncBackupExportTripVisibility() {
+  const yearMode=$('#backup-export-scope')?.value==='year';
+  $('#backup-year-field').hidden=!yearMode;
+  if(yearMode){
+    const select=$('#backup-year'),previous=select.value;
+    const years=annualBackupYears();
+    select.replaceChildren(...years.map(year=>new Option(year,year)));
+    if(years.includes(previous))select.value=previous;
+    if(!years.length)select.add(new Option('Sin datos con fecha',''));
+  }
   const groupMode=$('#backup-export-scope')?.value==='group';
   $('#backup-group-field').hidden=!groupMode;
   if(groupMode){
@@ -19284,7 +19354,7 @@ async function handleBackupDownload() {
       autoDownload: true,
       onProgress:reportBackupProgress,
       scope: $('#backup-export-scope').value,
-      tripId: $('#backup-export-scope').value==='group'?$('#backup-group-choice').value:$('#backup-export-trip').value
+      tripId: $('#backup-export-scope').value==='year'?$('#backup-year').value:$('#backup-export-scope').value==='group'?$('#backup-group-choice').value:$('#backup-export-trip').value
     });
     const { filename, data, saveMethod } = result;
     const folderSetting = await getBackupDirectorySetting();
@@ -19299,7 +19369,7 @@ async function handleBackupDownload() {
     setMessage('#msg-backup', localDetail);
     setMessage('#msg-export', localDetail);
     setBackupUploadState(false);
-    if(data.backupScope==='group'){showBackupResultSoon('Copia local creada',localDetail);return;}
+    if(['year','group'].includes(data.backupScope)){showBackupResultSoon('Copia local creada',localDetail);return;}
     if (confirm('La subida a la nube puede tardar un poco, especialmente si la copia contiene fotos o documentos. Mientras se realiza verás el aviso “Subiendo copia a la nube…”. ¿Quieres continuar?')) {
       setBackupUploadState(true, 'Subiendo copia a la nube…', 'Puede tardar un poco si contiene fotos o documentos.');
       try {
@@ -19785,7 +19855,7 @@ function bindExpenseAIEvents() {
     localBusy:prefix=>!!$(`#${prefix}-ticket-read`)?.dataset.busy,
     sync:syncTicketOcrAvailability,
     hasTranslation:prefix=>!!pendingExpenseTicketTranslations[prefix]?.data,
-    status:async code=>(await import('./receipt-ai.js?v=800v109')).getReceiptAIStatus(fetch,code),
+    status:async code=>(await import('./receipt-ai.js?v=800v110')).getReceiptAIStatus(fetch,code),
     prepare:async prefix=>{
       await pendingExpenseTicketLocationChecks[prefix];
       const source=ticketOcrSource(prefix);if(!source)throw new Error('Selecciona una imagen o un PDF del ticket.');
@@ -19799,7 +19869,7 @@ function bindExpenseAIEvents() {
       if(!(blob instanceof Blob)||!/^image\//.test(blob.type))throw new Error('Selecciona una imagen o un PDF del ticket.');
       return compressGroupTicketPhoto(new File([blob],source.name||'ticket.jpg',{type:blob.type}));
     },
-    read:async(photo,code,progress)=>(await import('./receipt-ai.js?v=800v109')).readReceiptWithAI({ticketData:photo.data},{accessCode:code,consent:true,mode:'expense',categories:expenseAICategoryOptions()},progress),
+    read:async(photo,code,progress)=>(await import('./receipt-ai.js?v=800v110')).readReceiptWithAI({ticketData:photo.data},{accessCode:code,consent:true,mode:'expense',categories:expenseAICategoryOptions()},progress),
     apply:applyExpenseAIProposal
   });
 }
@@ -19843,12 +19913,12 @@ function bindGroupEvents() {
       return photos;
     },
     recognize: async (meal, progress) => {
-      ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v109');
+      ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v110');
       const ocr = await ticketOcrModulePromise;
       return recognizeGroupTicket(meal,progress,ocr.recognizeTicket);
     },
-    aiStatus: async () => (await import('./receipt-ai.js?v=800v109')).getReceiptAIStatus(fetch,ReceiptAccess.get()),
-    recognizeAI: async (meal, options, progress) => (await import('./receipt-ai.js?v=800v109')).readReceiptWithAI(meal, options, progress),
+    aiStatus: async () => (await import('./receipt-ai.js?v=800v110')).getReceiptAIStatus(fetch,ReceiptAccess.get()),
+    recognizeAI: async (meal, options, progress) => (await import('./receipt-ai.js?v=800v110')).readReceiptWithAI(meal, options, progress),
     share: async text => {
       if (navigator.share) { try { await navigator.share({ title: 'Reparto de comida', text }); return; } catch (error) { if (error.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(text); }
@@ -21749,6 +21819,12 @@ function bindEvents() {
     if (!file) return;
     try {
       const data = JSON.parse(await file.text());
+      if(data.backupScope==='year'){
+        if(!confirm('¿Recuperar los datos que faltan de '+data.year+'? Se conservarán los registros existentes.'))return;
+        await restoreAnnualBackup(data);
+        showBackupResult('Copia anual recuperada',file.name);
+        return;
+      }
       if(data.backupScope==='group'){
         const target=data.mealId!=null?'la comida '+(data.group?.meals?.[0]?.name||'seleccionada'):'el grupo completo '+data.presetName;
         if(!confirm('¿Restaurar '+target+'? Si ya existe, se reemplazará.'))return;
@@ -21824,7 +21900,7 @@ async function saveBlogCameraOriginal() {
   const point = storedImageCoordinates(activeBlogImage);
   let exportBlob = file;
   if (point && /jpe?g/i.test(String(file.type || file.name || ''))) {
-    imageLocationModulePromise ||= import('./image-location.js?v=800v109');
+    imageLocationModulePromise ||= import('./image-location.js?v=800v110');
     const metadata = await imageLocationModulePromise;
     exportBlob = await metadata.embedGpsInJpegBlob(file, point.latitude, point.longitude);
   }
