@@ -1,6 +1,6 @@
 const DB_NAME = 'gastos_viaje_db';
 const DB_VERSION = 10;
-const APP_VERSION = '800v112';
+const APP_VERSION = '800v113';
 const BLOG_TRANSIT_CITY_VALUE = '__transit__';
 const ROUTE_STOP_ROLE_DESTINATION = 'destination';
 const ROUTE_STOP_ROLE_TRANSIT = 'transit';
@@ -3002,7 +3002,7 @@ function parseTimelineFileInWorker(file, trip) {
       }));
   }
   return new Promise((resolve, reject) => {
-    const worker = new Worker('./timeline-import-worker.js?v=800v112');
+    const worker = new Worker('./timeline-import-worker.js?v=800v113');
     worker.addEventListener('message', event => {
       const payload = event.data || {};
       if (payload.type === 'status') {
@@ -4013,7 +4013,7 @@ async function readImageMetadataForFile(file) {
       && typeof file.arrayBuffer === 'function';
     if ((!imageGpsCache.has(file) || !imageDateTimeCache.has(file)) && canContainExif) {
       try {
-        imageLocationModulePromise ||= import('./image-location.js?v=800v112');
+        imageLocationModulePromise ||= import('./image-location.js?v=800v113');
         const locationReader = await imageLocationModulePromise;
         const buffer = await file.arrayBuffer();
         const exifPoint = locationReader.extractImageGpsFromArrayBuffer(buffer);
@@ -4943,7 +4943,7 @@ async function recognizeExpenseTicketSource(prefix, source, options = {}) {
     setTicketOcrStatus(prefix, options.preparingMessage
       || `Preparando lectura en ${languages.map(ticketOcrLanguageName).join(', ')}…`);
     await warmTicketOcrLanguages(languages);
-    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v112');
+    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v113');
     const ocr = await ticketOcrModulePromise;
     const result = await ocr.recognizeTicket(source.source, {
       type: source.type,
@@ -5079,7 +5079,7 @@ async function readLensTicketText(prefix, text, options = {}) {
   if (!sourceText) return null;
   try {
     setTicketOcrStatus(prefix, 'Analizando el texto reconocido por Google Lens…');
-    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v112');
+    ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v113');
     const ocr = await ticketOcrModulePromise;
     const fields = ocr.extractTicketFields(sourceText);
     if (fields.merchant) {
@@ -5633,7 +5633,7 @@ async function imageViewerExportBlob(record) {
   const point = storedImageCoordinates(record);
   const blob = record?.blob;
   if (!blob || !point || !/jpe?g/i.test(String(record.type || blob.type || ''))) return blob;
-  imageLocationModulePromise ||= import('./image-location.js?v=800v112');
+  imageLocationModulePromise ||= import('./image-location.js?v=800v113');
   const metadata = await imageLocationModulePromise;
   return metadata.embedGpsInJpegBlob(blob, point.latitude, point.longitude);
 }
@@ -6139,7 +6139,7 @@ function isPdfDocument(type, name, data) {
 let pdfViewerControllerPromise;
 async function openPdfDocument(blob,name,viewOptions = {}) {
   try{
-    const viewer=await (pdfViewerControllerPromise ||= import('./pdf-viewer.js?v=800v112').then(module=>module.createPdfViewer(document)));
+    const viewer=await (pdfViewerControllerPromise ||= import('./pdf-viewer.js?v=800v113').then(module=>module.createPdfViewer(document)));
     return await viewer.open(blob,name,viewOptions);
   }catch(error){pdfViewerControllerPromise=null;alert('No se ha podido abrir el visor PDF: '+(error.message||error));}
 }
@@ -8919,6 +8919,14 @@ function renderMonedasConfig() {
 function renderViajesHome() {
   const tbody = $('#tabla-viajes-home tbody');
   if (!tbody) return;
+  const today = todayIso();
+  const next = state.viajes.map(v => v.fechaInicio).filter(date => date && date >= today).sort()[0];
+  const defaultYear = (next || today).slice(0, 4);
+  const previous = tbody.dataset.defaultYear === defaultYear
+    ? new Map(Array.from(tbody.querySelectorAll('[data-year-toggle]'), button =>
+      [button.dataset.yearToggle, button.getAttribute('aria-expanded') === 'true']))
+    : new Map();
+  tbody.dataset.defaultYear = defaultYear;
   tbody.innerHTML = '';
   const info = $('#selected-trip-info');
   const selectedIds = selectedTripSet();
@@ -8939,7 +8947,7 @@ function renderViajesHome() {
     const yearChecked = yearTrips.every(v => selectedIds.has(v.id));
     const header = document.createElement('tr');
     header.className = 'group-row';
-    header.innerHTML = `<td class="trip-year-title" colspan="10"><label class="trip-check"><input type="checkbox" data-trip-year="${escapeHtml(year)}"${yearChecked ? ' checked' : ''}> <span>Año ${escapeHtml(year)}</span></label><span class="trip-year-help">Selecciona el año para sumar todos sus viajes</span></td>`;
+    header.innerHTML = `<td class="trip-year-title" colspan="10"><label class="trip-check"><input type="checkbox" data-trip-year="${escapeHtml(year)}"${yearChecked ? ' checked' : ''} aria-label="Seleccionar viajes de ${escapeHtml(year)}"></label><button type="button" class="ghost" data-year-toggle="${escapeHtml(year)}">Año ${escapeHtml(year)}</button><span class="trip-year-help">Selecciona el año para sumar todos sus viajes</span></td>`;
     tbody.appendChild(header);
     const yearInput = header.querySelector('input[data-trip-year]');
     let yearExpenses = 0;
@@ -8972,6 +8980,16 @@ function renderViajesHome() {
     subtotal.className = yearRemaining !== null && yearRemaining < 0 ? 'warning-row' : 'subtotal-row';
     subtotal.innerHTML = `<td class="trip-subtotal-label" colspan="3">Subtotal ${escapeHtml(year)}</td><td class="trip-days-col">${yearDays || '-'}</td><td class="trip-daily-col">${yearDailyAverage === null ? '-' : fmtCurrency(yearDailyAverage, 'EUR')}</td><td class="trip-total-col">${fmtCurrency(yearTotal, 'EUR')}</td><td class="trip-expenses-col">${yearExpenses}</td><td class="trip-budget-col">${yearBudget ? fmtCurrency(yearBudget, 'EUR') : '-'}</td><td class="trip-remaining-col">${yearRemaining === null ? '-' : fmtCurrency(yearRemaining, 'EUR')}</td><td class="trip-actions-col"></td>`;
     tbody.appendChild(subtotal);
+    const toggle = header.querySelector('[data-year-toggle]');
+    function expand(open) {
+      toggle.setAttribute('aria-expanded', String(open));
+      for (let row = header.nextElementSibling; row; row = row.nextElementSibling) {
+        row.hidden = !open;
+        if (row === subtotal) break;
+      }
+    }
+    toggle.onclick = () => expand(toggle.getAttribute('aria-expanded') !== 'true');
+    expand(previous.get(year) ?? year === defaultYear);
     if (yearInput) yearInput.indeterminate = !yearChecked && yearTrips.some(v => selectedIds.has(v.id));
   });
 }
@@ -10836,7 +10854,7 @@ async function routeItineraryPdf(name, stages, note = '', options = {}) {
     }
   }
   canvas.width = 1; canvas.height = 1;
-  const pdf = await (routeItineraryPdfPromise ||= import('./share-pdf.js?v=800v112'));
+  const pdf = await (routeItineraryPdfPromise ||= import('./share-pdf.js?v=800v113'));
   return pdf.buildImagePdfBlob(pages, {margin: 24});
 }
 
@@ -15819,7 +15837,7 @@ async function blogShareCanvasPdfBlob(canvas) {
     sourceY += sourceHeight;
   }
 
-  blogSharePdfModulePromise ||= import('./share-pdf.js?v=800v112');
+  blogSharePdfModulePromise ||= import('./share-pdf.js?v=800v113');
   const pdfBuilder = await blogSharePdfModulePromise;
   return pdfBuilder.buildImagePdfBlob(pageImages, { pageWidth, pageHeight, margin });
 }
@@ -16808,7 +16826,7 @@ function readBlobAsDataUrl(blob) {
 }
 
 function loadImageFile(file, options = {}) {
-  if(options.maxDimension)return import('./image-decode.js?v=800v112').then(module=>module.decodeImageFile(file,{maxDimension:options.maxDimension,loadFallback:()=>loadImageFile(file)}));
+  if(options.maxDimension)return import('./image-decode.js?v=800v113').then(module=>module.decodeImageFile(file,{maxDimension:options.maxDimension,loadFallback:()=>loadImageFile(file)}));
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const image = new Image();
@@ -19903,7 +19921,7 @@ function bindExpenseAIEvents() {
     localBusy:prefix=>!!$(`#${prefix}-ticket-read`)?.dataset.busy,
     sync:syncTicketOcrAvailability,
     hasTranslation:prefix=>!!pendingExpenseTicketTranslations[prefix]?.data,
-    status:async code=>(await import('./receipt-ai.js?v=800v112')).getReceiptAIStatus(fetch,code),
+    status:async code=>(await import('./receipt-ai.js?v=800v113')).getReceiptAIStatus(fetch,code),
     prepare:async prefix=>{
       await pendingExpenseTicketLocationChecks[prefix];
       const source=ticketOcrSource(prefix);if(!source)throw new Error('Selecciona una imagen o un PDF del ticket.');
@@ -19917,7 +19935,7 @@ function bindExpenseAIEvents() {
       if(!(blob instanceof Blob)||!/^image\//.test(blob.type))throw new Error('Selecciona una imagen o un PDF del ticket.');
       return compressGroupTicketPhoto(new File([blob],source.name||'ticket.jpg',{type:blob.type}));
     },
-    read:async(photo,code,progress)=>(await import('./receipt-ai.js?v=800v112')).readReceiptWithAI({ticketData:photo.data},{accessCode:code,consent:true,mode:'expense',categories:expenseAICategoryOptions()},progress),
+    read:async(photo,code,progress)=>(await import('./receipt-ai.js?v=800v113')).readReceiptWithAI({ticketData:photo.data},{accessCode:code,consent:true,mode:'expense',categories:expenseAICategoryOptions()},progress),
     apply:applyExpenseAIProposal
   });
 }
@@ -19961,12 +19979,12 @@ function bindGroupEvents() {
       return photos;
     },
     recognize: async (meal, progress) => {
-      ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v112');
+      ticketOcrModulePromise ||= import('./ticket-ocr.js?v=800v113');
       const ocr = await ticketOcrModulePromise;
       return recognizeGroupTicket(meal,progress,ocr.recognizeTicket);
     },
-    aiStatus: async () => (await import('./receipt-ai.js?v=800v112')).getReceiptAIStatus(fetch,ReceiptAccess.get()),
-    recognizeAI: async (meal, options, progress) => (await import('./receipt-ai.js?v=800v112')).readReceiptWithAI(meal, options, progress),
+    aiStatus: async () => (await import('./receipt-ai.js?v=800v113')).getReceiptAIStatus(fetch,ReceiptAccess.get()),
+    recognizeAI: async (meal, options, progress) => (await import('./receipt-ai.js?v=800v113')).readReceiptWithAI(meal, options, progress),
     share: async text => {
       if (navigator.share) { try { await navigator.share({ title: 'Reparto de comida', text }); return; } catch (error) { if (error.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(text); }
@@ -21948,7 +21966,7 @@ async function saveBlogCameraOriginal() {
   const point = storedImageCoordinates(activeBlogImage);
   let exportBlob = file;
   if (point && /jpe?g/i.test(String(file.type || file.name || ''))) {
-    imageLocationModulePromise ||= import('./image-location.js?v=800v112');
+    imageLocationModulePromise ||= import('./image-location.js?v=800v113');
     const metadata = await imageLocationModulePromise;
     exportBlob = await metadata.embedGpsInJpegBlob(file, point.latitude, point.longitude);
   }

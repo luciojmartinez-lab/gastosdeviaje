@@ -6206,3 +6206,8 @@ input[data-access-code="hidden"] { -webkit-text-security: disc; }
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+#tabla-viajes-home tr[hidden] { display: none !important; }
+#tabla-viajes-home [data-year-toggle] { width: auto; padding: 6px 10px; color: inherit; font: inherit; }
+#tabla-viajes-home [data-year-toggle]::before { content: '▸ '; }
+#tabla-viajes-home [data-year-toggle][aria-expanded="true"]::before { content: '▾ '; }
