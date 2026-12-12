@@ -6208,6 +6208,19 @@ input[data-access-code="hidden"] { -webkit-text-security: disc; }
 }
 
 #tabla-viajes-home tr[hidden] { display: none !important; }
-#tabla-viajes-home [data-year-toggle] { width: auto; padding: 6px 10px; color: inherit; font: inherit; }
-#tabla-viajes-home [data-year-toggle]::before { content: '▸ '; }
-#tabla-viajes-home [data-year-toggle][aria-expanded="true"]::before { content: '▾ '; }
+#tabla-viajes-home .trip-year-title .trip-check { vertical-align: middle; }
+#tabla-viajes-home [data-year-toggle] {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 14px;
+  width: auto;
+  padding: 3px 10px;
+  color: inherit;
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+#tabla-viajes-home [data-year-toggle]::after { content: '+'; font-size: 28px; line-height: 1; }
+#tabla-viajes-home [data-year-toggle][aria-expanded="true"]::after { content: '−'; }
