@@ -13,7 +13,7 @@ const cleanLine = value => String(value || '')
   .replace(/\s+/g, ' ')
   .trim();
 
-const DOCUMENT_PREPROCESSOR_VERSION = '800v114';
+const DOCUMENT_PREPROCESSOR_VERSION = '800v115';
 
 export const normalizeTicketText = value => String(value || '')
   .normalize('NFD')
